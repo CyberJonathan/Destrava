@@ -314,7 +314,7 @@ export default function DiscoveryApp() {
           <span className="wordmark-icon" aria-hidden="true">
             ↗
           </span>
-          <span>interação digital</span>
+          <span>Destrava</span>
         </a>
         <nav aria-label="Navegação principal">
           <a href="#explorar">Explorar</a>

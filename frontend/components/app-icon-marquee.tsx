@@ -45,14 +45,19 @@ export default function AppIconMarquee({
     const reduceMotion = window.matchMedia(
       '(prefers-reduced-motion: reduce)',
     )
-    const icons = Array.from(
+    const items = Array.from(
       visual.querySelectorAll<HTMLElement>('.app-marquee-item'),
     ).map((element) => ({
       element,
-      icon: element.querySelector<HTMLElement>('.app-marquee-icon'),
+      diffuseLight: element.querySelector<HTMLElement>(
+        '.app-marquee-light-diffuse',
+      ),
+      centralLight: element.querySelector<HTMLElement>(
+        '.app-marquee-light-central',
+      ),
     }))
-    const itemHalfWidth = icons[0]
-      ? icons[0].element.offsetWidth / 2
+    const itemHalfWidth = items[0]
+      ? items[0].element.offsetWidth / 2
       : ICON_SLOT_WIDTH / 2
     let frame = 0
 
@@ -61,7 +66,7 @@ export default function AppIconMarquee({
       const center = bounds.left + bounds.width / 2
       const edgeDistance = Math.max(1, bounds.width / 2 + itemHalfWidth)
 
-      for (const { element, icon } of icons) {
+      for (const { element, diffuseLight, centralLight } of items) {
         const rect = element.getBoundingClientRect()
         const distance = Math.abs(rect.left + rect.width / 2 - center)
         const proximity = Math.max(0, 1 - distance / edgeDistance)
@@ -71,10 +76,15 @@ export default function AppIconMarquee({
 
         element.style.transform = `scale(${scale.toFixed(3)})`
         element.style.opacity = opacity.toFixed(3)
-        if (icon) {
-          const blur = (emphasis * 14).toFixed(1)
-          const glowOpacity = (emphasis * 0.34).toFixed(2)
-          icon.style.filter = `drop-shadow(0 0 ${blur}px rgba(16, 185, 129, ${glowOpacity}))`
+        if (diffuseLight) {
+          const lightScale = 0.72 + emphasis * 0.5
+          diffuseLight.style.opacity = (emphasis * 0.85).toFixed(2)
+          diffuseLight.style.transform = `translateX(-50%) scale(${lightScale.toFixed(2)})`
+        }
+        if (centralLight) {
+          const lightScale = 0.7 + emphasis * 0.6
+          centralLight.style.opacity = (emphasis * 0.95).toFixed(2)
+          centralLight.style.transform = `translateX(-50%) scale(${lightScale.toFixed(2)})`
         }
       }
 
@@ -135,7 +145,46 @@ export default function AppIconMarquee({
                 <span
                   className="app-marquee-item"
                   key={`${groupIndex}-${application.id}-${index}`}
+                  style={{ position: 'relative' }}
                 >
+                  <span
+                    className="app-marquee-light-diffuse"
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      bottom: '-22%',
+                      left: '50%',
+                      zIndex: 0,
+                      width: '118%',
+                      height: '34%',
+                      transform: 'translateX(-50%)',
+                      borderRadius: '50%',
+                      background:
+                        'radial-gradient(ellipse at center, rgba(16, 185, 129, 0.42) 0%, rgba(16, 185, 129, 0.22) 28%, rgba(16, 185, 129, 0.08) 56%, transparent 78%)',
+                      filter: 'blur(20px)',
+                      opacity: 0,
+                      pointerEvents: 'none',
+                    }}
+                  />
+                  <span
+                    className="app-marquee-light-central"
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      bottom: '-14%',
+                      left: '50%',
+                      zIndex: 0,
+                      width: '56%',
+                      height: '14%',
+                      transform: 'translateX(-50%)',
+                      borderRadius: '50%',
+                      background:
+                        'radial-gradient(ellipse at center, rgba(16, 185, 129, 0.72) 0%, rgba(16, 185, 129, 0.48) 30%, rgba(16, 185, 129, 0.12) 65%, transparent 100%)',
+                      filter: 'blur(7px)',
+                      opacity: 0,
+                      pointerEvents: 'none',
+                    }}
+                  />
                   <span className="app-marquee-badge">
                     <Image
                       className="app-marquee-icon"
@@ -145,6 +194,7 @@ export default function AppIconMarquee({
                       height={128}
                       loading="eager"
                       unoptimized
+                      style={{ position: 'relative', zIndex: 1 }}
                     />
                   </span>
                 </span>

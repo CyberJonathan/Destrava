@@ -194,7 +194,7 @@ h1 {
 }
 
 h1 span {
-  color: #8d9290;
+  color: #1ae795;
 }
 
 .hero-description {
@@ -415,7 +415,8 @@ kbd {
 }
 
 .app-marquee-visual {
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
   padding: 3rem 0;
   mask-image: linear-gradient(
     90deg,
