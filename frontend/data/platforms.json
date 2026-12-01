@@ -1,0 +1,5 @@
+[
+  { "id": "windows", "name": "Windows", "aliases": ["win", "pc"] },
+  { "id": "macos", "name": "macOS", "aliases": ["mac", "macbook", "apple"] },
+  { "id": "linux", "name": "Linux", "aliases": ["gnu linux"] }
+]

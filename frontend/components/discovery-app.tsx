@@ -1,0 +1,707 @@
+'use client'
+
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
+import AppIconMarquee from './app-icon-marquee'
+import {
+  accessibilityFeatures,
+  applications,
+  categories,
+  interactionModes,
+  platforms,
+  shortcuts,
+  sources,
+} from '@/lib/catalog'
+import searchIndexData from '@/data/search-index.json'
+import { createShortcutSearchFromIndex, matchesQuery } from '@/lib/search'
+import type { Shortcut } from '@/lib/schema'
+
+type BlockType =
+  | 'application'
+  | 'platform'
+  | 'interaction'
+  | 'category'
+  | 'accessibility'
+
+type SearchBlock = {
+  type: BlockType
+  id: string
+  label: string
+}
+
+type Suggestion = SearchBlock & {
+  aliases: string[]
+}
+
+const typeLabels: Record<BlockType, string> = {
+  application: 'Aplicativo',
+  platform: 'Sistema',
+  interaction: 'Interação',
+  category: 'Categoria',
+  accessibility: 'Acessibilidade',
+}
+
+const suggestions: Suggestion[] = [
+  ...applications.map((item) => ({
+    type: 'application' as const,
+    id: item.id,
+    label: item.shortName,
+    aliases: item.aliases,
+  })),
+  ...platforms.map((item) => ({
+    type: 'platform' as const,
+    id: item.id,
+    label: item.name,
+    aliases: item.aliases,
+  })),
+  ...interactionModes.map((item) => ({
+    type: 'interaction' as const,
+    id: item.id,
+    label: item.name,
+    aliases: item.aliases,
+  })),
+  ...categories.map((item) => ({
+    type: 'category' as const,
+    id: item.id,
+    label: item.name,
+    aliases: item.aliases,
+  })),
+  ...accessibilityFeatures.map((item) => ({
+    type: 'accessibility' as const,
+    id: item.id,
+    label: item.name,
+    aliases: item.aliases,
+  })),
+]
+
+const searchCatalog = createShortcutSearchFromIndex(
+  shortcuts,
+  JSON.stringify(searchIndexData),
+)
+
+function detectPlatform(): string | undefined {
+  const agent = navigator.userAgent.toLowerCase()
+  if (agent.includes('mac')) return 'macos'
+  if (agent.includes('win')) return 'windows'
+  if (agent.includes('android') || agent.includes('iphone')) return undefined
+  if (agent.includes('linux')) return 'linux'
+  return undefined
+}
+
+function subscribeToPlatformChanges() {
+  return () => {}
+}
+
+function getServerPlatform(): undefined {
+  return undefined
+}
+
+function formatKey(key: string, platformId: string): string {
+  const macSymbols: Record<string, string> = {
+    Cmd: '⌘',
+    Option: '⌥',
+    Ctrl: '⌃',
+    Shift: '⇧',
+    Enter: '↵',
+    ArrowUp: '↑',
+    ArrowDown: '↓',
+    ArrowLeft: '←',
+    ArrowRight: '→',
+    Escape: 'Esc',
+    Space: 'Espaço',
+  }
+  const keyNames: Record<string, string> = {
+    ArrowUp: '↑',
+    ArrowDown: '↓',
+    ArrowLeft: '←',
+    ArrowRight: '→',
+    Escape: 'Esc',
+    Space: 'Espaço',
+  }
+  if (platformId === 'macos') return macSymbols[key] ?? key
+  return keyNames[key] ?? key
+}
+
+function shortcutForClipboard(shortcut: Shortcut): string {
+  return (
+    shortcut.keys
+      ?.map((chord) =>
+        chord
+          .map((key) => formatKey(key, shortcut.platformId))
+          .join('+'),
+      )
+      .join(' ') ?? ''
+  )
+}
+
+function matchesBlock(shortcut: Shortcut, block: SearchBlock): boolean {
+  switch (block.type) {
+    case 'application':
+      return shortcut.applicationId === block.id
+    case 'platform':
+      return shortcut.platformId === block.id
+    case 'interaction':
+      return shortcut.interactionModeId === block.id
+    case 'category':
+      return shortcut.categoryIds.includes(block.id)
+    case 'accessibility':
+      return shortcut.accessibilityFeatureIds?.includes(block.id) ?? false
+  }
+}
+
+export default function DiscoveryApp() {
+  const [query, setQuery] = useState('')
+  const [blocks, setBlocks] = useState<SearchBlock[]>([])
+  const [platformOverride, setPlatformOverride] = useState<
+    SearchBlock | null | undefined
+  >(undefined)
+  const [activeSuggestion, setActiveSuggestion] = useState(0)
+  const [carouselIndex, setCarouselIndex] = useState(0)
+  const [copyMessage, setCopyMessage] = useState('')
+  const searchRef = useRef<HTMLInputElement>(null)
+  const detectedPlatformId = useSyncExternalStore(
+    subscribeToPlatformChanges,
+    detectPlatform,
+    getServerPlatform,
+  )
+
+  useEffect(() => {
+    const focusSearch = (event: globalThis.KeyboardEvent) => {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === 'k'
+      ) {
+        event.preventDefault()
+        searchRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', focusSearch)
+    return () => window.removeEventListener('keydown', focusSearch)
+  }, [])
+
+  const detectedPlatform = platforms.find(
+    (platform) => platform.id === detectedPlatformId,
+  )
+  const currentPlatform = useMemo(
+    () =>
+      platformOverride === undefined
+        ? detectedPlatform
+          ? {
+              type: 'platform' as const,
+              id: detectedPlatform.id,
+              label: detectedPlatform.name,
+            }
+          : undefined
+        : platformOverride,
+    [detectedPlatform, platformOverride],
+  )
+  const activeBlocks = useMemo(
+    () => [...(currentPlatform ? [currentPlatform] : []), ...blocks],
+    [blocks, currentPlatform],
+  )
+
+  const availableSuggestions = useMemo(() => {
+    const text = query.trim()
+    if (!text) return []
+    return suggestions
+      .filter(
+        (suggestion) =>
+          !activeBlocks.some(
+            (block) =>
+              block.type === suggestion.type && block.id === suggestion.id,
+          ) &&
+          [suggestion.label, ...suggestion.aliases].some((value) =>
+            matchesQuery(value, text),
+          ),
+      )
+      .slice(0, 6)
+  }, [activeBlocks, query])
+
+  const results = useMemo(() => {
+    return searchCatalog(query).filter((shortcut) =>
+      activeBlocks.every((block) => matchesBlock(shortcut, block)),
+    )
+  }, [activeBlocks, query])
+
+  const addBlock = (suggestion: Suggestion) => {
+    const newBlock = {
+        type: suggestion.type,
+        id: suggestion.id,
+        label: suggestion.label,
+      }
+    if (newBlock.type === 'platform') {
+      setPlatformOverride(newBlock)
+    } else {
+      setBlocks((current) => [...current, newBlock])
+    }
+    setQuery('')
+    setActiveSuggestion(0)
+    searchRef.current?.focus()
+  }
+
+  const removeBlock = (id: string, type: BlockType) => {
+    if (type === 'platform') {
+      setPlatformOverride(null)
+    } else {
+      setBlocks((current) =>
+        current.filter((block) => block.id !== id || block.type !== type),
+      )
+    }
+  }
+
+  const handleSearchKeyDown = (
+    event: ReactKeyboardEvent<HTMLInputElement>,
+  ) => {
+    if (event.key === 'ArrowDown' && availableSuggestions.length > 0) {
+      event.preventDefault()
+      setActiveSuggestion((current) =>
+        Math.min(current + 1, availableSuggestions.length - 1),
+      )
+    } else if (event.key === 'ArrowUp' && availableSuggestions.length > 0) {
+      event.preventDefault()
+      setActiveSuggestion((current) => Math.max(current - 1, 0))
+    } else if (
+      event.key === 'Enter' &&
+      availableSuggestions[activeSuggestion]
+    ) {
+      event.preventDefault()
+      addBlock(availableSuggestions[activeSuggestion])
+    } else if (event.key === 'Escape') {
+      setQuery('')
+      setActiveSuggestion(0)
+    } else if (event.key === 'Backspace' && !query && activeBlocks.length > 0) {
+      const lastBlock = activeBlocks[activeBlocks.length - 1]
+      removeBlock(lastBlock.id, lastBlock.type)
+    }
+  }
+
+  const copyShortcut = async (shortcut: Shortcut) => {
+    try {
+      await navigator.clipboard.writeText(shortcutForClipboard(shortcut))
+      setCopyMessage('Atalho copiado.')
+    } catch (error) {
+      console.error('Não foi possível copiar o atalho.', error)
+      setCopyMessage(
+        'Não foi possível copiar. Selecione as teclas e copie manualmente.',
+      )
+    }
+  }
+
+  const selectedPlatform = activeBlocks.find(
+    (block) => block.type === 'platform',
+  )?.id
+  const visibleApplications = applications
+  const currentApplication = visibleApplications[carouselIndex]
+
+  return (
+    <>
+      <a className="skip-link" href="#conteudo">
+        Pular para o conteúdo
+      </a>
+      <header className="site-header">
+        <a className="wordmark" href="#" aria-label="Início">
+          <span className="wordmark-icon" aria-hidden="true">
+            ↗
+          </span>
+          <span>interação digital</span>
+        </a>
+        <nav aria-label="Navegação principal">
+          <a href="#explorar">Explorar</a>
+          <a href="#sobre">Sobre</a>
+          <a href="#contribuir">Contribuir</a>
+        </nav>
+      </header>
+
+      <main id="conteudo">
+        <section className="hero" aria-labelledby="hero-title">
+          <p className="eyebrow">
+            <span className="status-dot" aria-hidden="true" />
+            Descoberta digital, com contexto
+          </p>
+          <h1 id="hero-title">
+            Encontre a forma mais rápida de <span>interagir.</span>
+          </h1>
+          <p className="hero-description">
+            Atalhos e recursos de acessibilidade para os aplicativos que você
+            usa todos os dias.
+          </p>
+
+          <div className="search-area" id="explorar">
+            <div className="search-box">
+              <span className="search-icon" aria-hidden="true">
+                ⌕
+              </span>
+              <ul className="selected-blocks" aria-label="Filtros selecionados">
+                {activeBlocks.map((block) => (
+                  <li key={`${block.type}-${block.id}`}>
+                    <span className="filter-chip">
+                      <span className="filter-type">
+                        {typeLabels[block.type]}
+                      </span>
+                      {block.label}
+                      <button
+                        type="button"
+                        aria-label={`Remover filtro ${block.label}`}
+                        onClick={() => removeBlock(block.id, block.type)}
+                      >
+                        <span aria-hidden="true">×</span>
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <input
+                ref={searchRef}
+                id="shortcut-search"
+                type="text"
+                role="combobox"
+                aria-label="Buscar atalhos ou filtros"
+                aria-autocomplete="list"
+                aria-haspopup="listbox"
+                aria-expanded={availableSuggestions.length > 0}
+                aria-describedby="search-help"
+                aria-controls="search-suggestions"
+                aria-activedescendant={
+                  availableSuggestions[activeSuggestion]
+                    ? `suggestion-${availableSuggestions[activeSuggestion].type}-${availableSuggestions[activeSuggestion].id}`
+                    : undefined
+                }
+                autoComplete="off"
+                placeholder="Busque um aplicativo, ação ou atalho..."
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value)
+                  setActiveSuggestion(0)
+                }}
+                onKeyDown={handleSearchKeyDown}
+              />
+              <kbd className="shortcut-hint">
+                {selectedPlatform === 'macos' ? '⌘' : 'Ctrl'} K
+              </kbd>
+              {query && (
+                <button
+                  type="button"
+                  className="clear-search"
+                  aria-label="Limpar busca"
+                  onClick={() => setQuery('')}
+                >
+                  ×
+                </button>
+              )}
+              {availableSuggestions.length > 0 && (
+                <ul
+                  id="search-suggestions"
+                  className="suggestion-list"
+                  role="listbox"
+                  aria-label="Sugestões de filtro"
+                >
+                  {availableSuggestions.map((suggestion, index) => (
+                    <li
+                      key={`${suggestion.type}-${suggestion.id}`}
+                      role="presentation"
+                    >
+                      <button
+                        id={`suggestion-${suggestion.type}-${suggestion.id}`}
+                        type="button"
+                        role="option"
+                        tabIndex={-1}
+                        aria-selected={index === activeSuggestion}
+                        className={
+                          index === activeSuggestion ? 'is-active' : undefined
+                        }
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => addBlock(suggestion)}
+                      >
+                        <span>{suggestion.label}</span>
+                        <span className="suggestion-type">
+                          {typeLabels[suggestion.type]}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <p className="search-help" id="search-help">
+              Adicione filtros com <kbd>Enter</kbd>
+              <span aria-hidden="true"> · </span>
+              <span className="desktop-help">
+                A busca está sempre a um atalho de distância
+              </span>
+            </p>
+          </div>
+        </section>
+
+        <AppIconMarquee applications={applications} />
+
+        <section className="catalog-section" aria-labelledby="catalog-title">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">Comece por aqui</p>
+              <h2 id="catalog-title">Explore aplicativos</h2>
+            </div>
+            <div className="carousel-controls">
+              <button
+                type="button"
+                aria-label="Aplicativo anterior"
+                onClick={() =>
+                  setCarouselIndex(
+                    (carouselIndex - 1 + visibleApplications.length) %
+                      visibleApplications.length,
+                  )
+                }
+                disabled={visibleApplications.length < 2}
+              >
+                ←
+              </button>
+              <button
+                type="button"
+                aria-label="Próximo aplicativo"
+                onClick={() =>
+                  setCarouselIndex(
+                    (carouselIndex + 1) % visibleApplications.length,
+                  )
+                }
+                disabled={visibleApplications.length < 2}
+              >
+                →
+              </button>
+            </div>
+          </div>
+          <div
+            className="app-carousel"
+            role="region"
+            aria-label="Catálogo selecionável de aplicativos"
+          >
+            {currentApplication && (
+              <button
+                type="button"
+                className="app-card is-current"
+                aria-pressed={blocks.some(
+                  (block) =>
+                    block.type === 'application' &&
+                    block.id === currentApplication.id,
+                )}
+                onClick={() =>
+                  addBlock({
+                    type: 'application',
+                    id: currentApplication.id,
+                    label: currentApplication.shortName,
+                    aliases: currentApplication.aliases,
+                  })
+                }
+              >
+                <span className="app-monogram" aria-hidden="true">
+                  {currentApplication.shortName
+                    .replace(/\s+/g, '')
+                    .slice(0, 2)
+                    .toUpperCase()}
+                </span>
+                <span className="app-card-copy">
+                  <span className="app-card-name">
+                    {currentApplication.shortName}
+                  </span>
+                  <span className="app-card-description">
+                    {currentApplication.description}
+                  </span>
+                </span>
+                <span className="app-arrow" aria-hidden="true">
+                  ↗
+                </span>
+              </button>
+            )}
+          </div>
+          <p className="catalog-note">
+            Catálogo inicial · novos aplicativos entram com dados e fontes
+            revisados.
+          </p>
+        </section>
+
+        <section className="results-section" aria-labelledby="results-title">
+          <div className="section-heading results-heading">
+            <div>
+              <p className="eyebrow">
+                {selectedPlatform
+                  ? `Atalhos para ${platforms.find((platform) => platform.id === selectedPlatform)?.name}`
+                  : 'Informação contextualizada'}
+              </p>
+              <h2 id="results-title">Encontre como fazer</h2>
+            </div>
+            <span className="result-count">
+              {results.length} {results.length === 1 ? 'resultado' : 'resultados'}
+            </span>
+          </div>
+          <p className="sr-only" aria-live="polite" aria-atomic="true">
+            {`${results.length} ${results.length === 1 ? 'resultado encontrado' : 'resultados encontrados'}.`}
+          </p>
+          {results.length > 0 ? (
+            <ul className="result-list">
+              {results.map((shortcut) => {
+                const application = applications.find(
+                  (item) => item.id === shortcut.applicationId,
+                )
+                const platform = platforms.find(
+                  (item) => item.id === shortcut.platformId,
+                )
+                const interaction = interactionModes.find(
+                  (item) => item.id === shortcut.interactionModeId,
+                )
+                const source = sources.find(
+                  (item) => item.id === shortcut.sourceId,
+                )
+                const shortcutCategories = categories.filter((category) =>
+                  shortcut.categoryIds.includes(category.id),
+                )
+
+                return (
+                  <li key={shortcut.id}>
+                    <article className="result-card">
+                      <p className="result-context">
+                        {application?.shortName}
+                        <span aria-hidden="true"> · </span>
+                        {platform?.name}
+                        <span aria-hidden="true"> · </span>
+                        {interaction?.name}
+                      </p>
+                      <div className="result-main">
+                        <div>
+                          <h3>{shortcut.title}</h3>
+                          <p className="result-description">
+                            {shortcut.description}
+                          </p>
+                          {shortcut.notes && (
+                            <p className="result-note">{shortcut.notes}</p>
+                          )}
+                        </div>
+                        <div className="key-sequence" aria-label="Atalho">
+                          {shortcut.keys?.map((chord, chordIndex) => (
+                            <span
+                              className="key-chord"
+                              key={`${shortcut.id}-chord-${chordIndex}`}
+                            >
+                              {chord.map((key) => (
+                                <kbd key={`${shortcut.id}-${chordIndex}-${key}`}>{formatKey(key, shortcut.platformId)}</kbd>
+                              ))}
+                              {chordIndex < (shortcut.keys?.length ?? 0) - 1 && (
+                                <span className="chord-separator">
+                                  <span aria-hidden="true">→</span>
+                                  <span className="sr-only">depois</span>
+                                </span>
+                              )}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="result-meta">
+                        <div className="result-tags">
+                          {shortcutCategories.map((category) => (
+                            <span className="meta-tag" key={category.id}>
+                              {category.name}
+                            </span>
+                          ))}
+                          {shortcut.accessibility && (
+                            <span className="meta-tag accessibility-tag">
+                              Relevante para acessibilidade
+                            </span>
+                          )}
+                        </div>
+                        <div className="result-actions">
+                          {source && (
+                            <a
+                              className="source-link"
+                              href={shortcut.sourceUrl ?? source.url}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              <span className="status-dot" aria-hidden="true" />
+                              {shortcut.verification.status === 'official'
+                                ? 'Fonte oficial'
+                                : shortcut.verification.status === 'community'
+                                  ? 'Verificado pela comunidade'
+                                  : 'Contribuição pendente'}
+                              <span className="sr-only">
+                                {' '}
+                                (abre em nova aba)
+                              </span>
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            className="copy-button"
+                            onClick={() => void copyShortcut(shortcut)}
+                          >
+                            Copiar atalho
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <div className="empty-state">
+              <span className="empty-symbol" aria-hidden="true">
+                ⌕
+              </span>
+              <h3>Nenhum resultado por aqui.</h3>
+              <p>
+                Tente outro termo ou remova um filtro para ampliar sua busca.
+              </p>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  setBlocks([])
+                  setPlatformOverride(null)
+                  setQuery('')
+                }}
+              >
+                Limpar busca e filtros
+              </button>
+            </div>
+          )}
+          <p className="copy-status" aria-live="polite" aria-atomic="true">
+            {copyMessage}
+          </p>
+        </section>
+
+        <section className="about-section" id="sobre">
+          <p className="eyebrow">Conhecimento aberto, com contexto</p>
+          <h2>Descubra o que a tecnologia já permite.</h2>
+          <p>
+            Atalhos variam conforme o aplicativo e o sistema. Cada resultado
+            mostra a plataforma, a forma de interação e a fonte para você
+            conferir.
+          </p>
+          <a href="#explorar" className="about-link">
+            Explore os atalhos <span aria-hidden="true">↗</span>
+          </a>
+        </section>
+      </main>
+
+      <footer className="site-footer" id="contribuir">
+        <a className="wordmark footer-wordmark" href="#">
+          <span className="wordmark-icon" aria-hidden="true">
+            ↗
+          </span>
+          <span>interação digital</span>
+        </a>
+        <p>Feito para tornar o conhecimento sobre interação mais acessível.</p>
+        <a
+          href="https://github.com/CyberJonathan/IndexSemOlho"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Contribua pelo GitHub <span className="sr-only">(abre em nova aba)</span>
+        </a>
+      </footer>
+    </>
+  )
+}

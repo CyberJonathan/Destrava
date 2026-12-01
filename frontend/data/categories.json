@@ -1,0 +1,22 @@
+[
+  {
+    "id": "editing",
+    "name": "Edição",
+    "aliases": ["editar", "texto", "código"]
+  },
+  {
+    "id": "navigation",
+    "name": "Navegação",
+    "aliases": ["navegar", "movimento", "linha"]
+  },
+  {
+    "id": "search",
+    "name": "Pesquisa",
+    "aliases": ["pesquisar", "buscar", "localizar"]
+  },
+  {
+    "id": "accessibility",
+    "name": "Acessibilidade",
+    "aliases": ["acessível", "teclado", "foco"]
+  }
+]

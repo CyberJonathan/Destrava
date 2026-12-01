@@ -1,0 +1,11 @@
+[
+  {
+    "id": "vscode",
+    "name": "Visual Studio Code",
+    "shortName": "VS Code",
+    "aliases": ["vscode", "visual studio code", "code"],
+    "description": "Editor de código-fonte da Microsoft.",
+    "platforms": ["windows", "macos", "linux"],
+    "website": "https://code.visualstudio.com/"
+  }
+]

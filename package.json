@@ -1,4 +1,14 @@
 {
+  "name": "index-sem-olho",
+  "private": true,
+  "workspaces": ["frontend"],
+  "scripts": {
+    "dev": "npm run dev --workspace=interacao-digital",
+    "validate:data": "npm run validate:data --workspace=interacao-digital",
+    "build": "npm run build --workspace=interacao-digital",
+    "lint": "npm run lint --workspace=interacao-digital",
+    "test": "npm run test --workspace=interacao-digital"
+  },
   "dependencies": {
     "react": "^19.3.0"
   }
