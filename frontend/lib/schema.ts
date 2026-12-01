@@ -9,6 +9,7 @@ export const applicationSchema = z.object({
   shortName: z.string().min(1),
   aliases,
   description: z.string().min(1),
+  icon: z.string().regex(/^\/app-icons\/[a-z0-9-]+\.svg$/),
   platforms: z.array(id).min(1),
   website: z.string().url().optional(),
 })

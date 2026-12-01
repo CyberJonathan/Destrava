@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { dataSchemas } from '../lib/schema'
 
@@ -42,6 +42,15 @@ const sources = ids(records.sources, 'sources')
 ids(records.shortcuts, 'shortcuts')
 
 for (const application of records.applications) {
+  const iconPath = resolve(
+    process.cwd(),
+    'public',
+    application.icon.slice(1),
+  )
+  if (!existsSync(iconPath)) {
+    throw new Error(`Ícone inexistente para o aplicativo ${application.id}.`)
+  }
+
   for (const platformId of application.platforms) {
     if (!platforms.has(platformId)) {
       throw new Error(

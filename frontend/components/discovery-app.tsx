@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
 } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
+import Image from 'next/image'
 import AppIconMarquee from './app-icon-marquee'
 import {
   accessibilityFeatures,
@@ -47,8 +48,12 @@ const typeLabels: Record<BlockType, string> = {
   accessibility: 'Acessibilidade',
 }
 
+const selectableApplications = applications.filter((application) =>
+  shortcuts.some((shortcut) => shortcut.applicationId === application.id),
+)
+
 const suggestions: Suggestion[] = [
-  ...applications.map((item) => ({
+  ...selectableApplications.map((item) => ({
     type: 'application' as const,
     id: item.id,
     label: item.shortName,
@@ -296,7 +301,7 @@ export default function DiscoveryApp() {
   const selectedPlatform = activeBlocks.find(
     (block) => block.type === 'platform',
   )?.id
-  const visibleApplications = applications
+  const visibleApplications = selectableApplications
   const currentApplication = visibleApplications[carouselIndex]
 
   return (
@@ -324,6 +329,7 @@ export default function DiscoveryApp() {
             <span className="status-dot" aria-hidden="true" />
             Descoberta digital, com contexto
           </p>
+          <AppIconMarquee applications={applications} />
           <h1 id="hero-title">
             Encontre a forma mais rápida de <span>interagir.</span>
           </h1>
@@ -438,8 +444,6 @@ export default function DiscoveryApp() {
           </div>
         </section>
 
-        <AppIconMarquee applications={applications} />
-
         <section className="catalog-section" aria-labelledby="catalog-title">
           <div className="section-heading">
             <div>
@@ -497,12 +501,14 @@ export default function DiscoveryApp() {
                   })
                 }
               >
-                <span className="app-monogram" aria-hidden="true">
-                  {currentApplication.shortName
-                    .replace(/\s+/g, '')
-                    .slice(0, 2)
-                    .toUpperCase()}
-                </span>
+                <Image
+                  className="app-card-icon"
+                  src={currentApplication.icon}
+                  alt=""
+                  width={64}
+                  height={64}
+                  unoptimized
+                />
                 <span className="app-card-copy">
                   <span className="app-card-name">
                     {currentApplication.shortName}

@@ -15,7 +15,9 @@ Atalhos, comandos, formas de navegação e recursos de acessibilidade para os ap
 ---
 
 > [!IMPORTANT]
-> **Este projeto está em fase inicial.** O primeiro protótipo funcional implementa uma fatia do MVP: busca, filtros por blocos, resultados contextualizados e validação de dados para o VS Code em Windows, macOS e Linux. O catálogo ainda não atingiu a meta de 100–300 itens, contém apenas um aplicativo e não foi validado manualmente com leitores de tela. Os demais itens deste documento continuam sendo especificação ou plano, salvo quando marcados como ✅ **Implementado**.
+> **Este projeto está em fase inicial.** O protótipo implementa busca instantânea, filtros em blocos, sugestões, resultados contextualizados e 33 atalhos do VS Code para Windows, macOS e Linux. Há cinco aplicativos nos dados, mas só o VS Code possui atalhos e aparece no catálogo selecionável; os outros quatro são mostrados apenas na faixa decorativa. A meta de 100–300 atalhos ainda não foi atingida, e faltam testes manuais com leitores de tela. Os itens sem indicação de implementação continuam sendo especificações ou planos.
+>
+> Para entender e editar o código existente, consulte o [Guia do frontend](./GUIA-FRONTEND.md). Ele descreve a arquitetura real, os arquivos principais, a lógica da busca e como alterar dados e aparência.
 
 ### Legenda de status usada neste documento
 
@@ -46,7 +48,7 @@ Atalhos, comandos, formas de navegação e recursos de acessibilidade para os ap
 - [Tecnologias](#-tecnologias)
 - [Estrutura do projeto](#-estrutura-do-projeto)
 - [Instalação e execução local](#-instalação-e-execução-local)
-- [Guia de implementação do protótipo](#-guia-de-implementação-do-protótipo)
+- [Como evoluir o protótipo](#-como-evoluir-o-protótipo)
 - [Roadmap](#-roadmap)
 - [Contribuição](#-contribuição)
 - [Monetização futura](#-monetização-futura)
@@ -172,7 +174,7 @@ Cada resultado mostra: contexto (aplicativo · plataforma · interação), títu
 
 ### 4. Catálogo de aplicativos 🟢 MVP
 
-Seção abaixo da busca para descobrir aplicativos disponíveis. Selecionar um aplicativo adiciona o bloco correspondente à busca. Ela é independente da faixa decorativa de ícones e continua sendo o único componente responsável pela seleção de aplicativos.
+Seção abaixo da busca para descobrir aplicativos disponíveis. Selecionar um aplicativo adiciona o bloco correspondente à busca. Ela é independente da faixa decorativa de ícones e continua sendo o único componente responsável pela seleção de aplicativos. **No protótipo atual, somente o VS Code tem atalhos cadastrados e pode ser selecionado.**
 
 ### 5. Modo de aprendizado 🔵 Futuro
 
@@ -288,27 +290,28 @@ Uma família sans-serif moderna para a interface e uma monoespaçada para teclas
 Estrutura, de cima para baixo:
 
 1. **Navegação superior minimalista** — logotipo/nome à esquerda; poucos links (ex.: Explorar, Sobre, Contribuir) à direita.
-2. **Hero centralizado**
+2. **Faixa decorativa de ícones** — aparece acima do título; é somente visual.
+3. **Hero centralizado**
    - Headline: **"Encontre a forma mais rápida de interagir."**
-   - Subheadline: **"Atalhos, comandos e recursos de acessibilidade para os aplicativos que você usa todos os dias."**
-3. **Barra de busca grande e central** — o elemento principal da página.
+   - Subheadline sobre atalhos e recursos de acessibilidade.
+4. **Barra de busca grande e central** — o elemento principal da página.
    ```
-   ⌕  [ VS Code ] [ Windows ] [ teclado ] [ navegar ]          ⌘ K
+   ⌕  [ VS Code ] [ Windows ] [ teclado ] [ navegar ]          Ctrl K
    ```
-4. **Faixa decorativa de ícones** — movimento contínuo, sem seleção nem interação nos ícones; respeita a preferência por movimento reduzido.
 5. **Catálogo funcional de aplicativos** — seleção de um aplicativo para filtrar resultados.
-6. **Resultados** — aparecem abaixo do catálogo quando há consulta.
+6. **Resultados** — atualizados conforme texto e filtros; sem consulta, mostram os atalhos que combinam com os filtros ativos.
 7. **Seção curta sobre o projeto** — posicionamento e fontes.
-8. **Rodapé** — licença, link para o repositório, como contribuir.
+8. **Rodapé** — link para contribuir e informações do projeto.
 
 ### Faixa decorativa de aplicativos 🟢 MVP
 
-Uma faixa contínua percorre a landing page da direita para a esquerda. A escala, a opacidade e o acento verde de cada ícone são calculados pela distância horizontal até o centro da faixa, independentemente da ordem dos itens. Os ícones são conteúdo decorativo, não selecionam aplicativos e não alteram a busca; essa função pertence exclusivamente ao catálogo funcional descrito acima.
+Uma faixa lenta e contínua percorre a landing page acima do título principal. Exibe ícones locais do GitHub, VS Code, Chrome, Google e WhatsApp. A escala, a opacidade e o acento verde de cada ícone são calculados pela distância horizontal até o centro da faixa, independentemente da ordem. Os ícones são conteúdo decorativo: não selecionam aplicativos nem alteram a busca; essa função pertence exclusivamente ao catálogo funcional.
 
-- A animação é contínua e pode ser pausada por um controle próprio, sem tornar os ícones interativos.
+- A animação não tem controles e não pausa ao passar o ponteiro.
 - Com `prefers-reduced-motion`, o movimento é removido e os ícones permanecem em uma composição estática.
 - A faixa usa os registros existentes do catálogo; cópias visuais do mesmo conjunto permitem manter o loop sem duplicar os dados de origem.
-- O protótipo atual tem um aplicativo e representa seu nome curto por um monograma. Mais variedade visual depende da entrada de novos aplicativos revisados no catálogo.
+- Somente o VS Code possui atalhos hoje. Os demais aplicativos aparecem na faixa visual, mas ainda não são oferecidos como filtros selecionáveis.
+- Os SVGs são adaptações da biblioteca [Simple Icons](https://github.com/simple-icons/simple-icons) (CC0 1.0); as marcas continuam pertencendo aos respectivos titulares.
 
 ### Cartão de resultado 🟢 MVP
 
@@ -429,19 +432,30 @@ API
 Banco de dados
 ```
 
-### Arquitetura do MVP (proposta)
+### Arquitetura do MVP (implementada)
 
-No MVP, não há necessidade de servidor nem banco de dados. Os dados vivem no repositório como arquivos estruturados ("conteúdo como código"), são validados por um schema e compilados em um índice de busca no momento do build. A busca roda no navegador.
+No protótipo atual, não há servidor de aplicação nem banco de dados. Os dados vivem no repositório em arquivos JSON, são validados por schemas e referências cruzadas e compilados em um índice MiniSearch no momento do build. A aplicação Next.js é exportada como arquivos estáticos; a busca e os filtros rodam no navegador.
 
 ```
-Arquivos de dados (JSON/YAML no repositório)
-   ↓  validação por schema (no build e na CI)
-Índice de busca gerado no build
+Arquivos JSON em frontend/data/
+   ↓  validação por schema e referências (scripts/validate-data.ts)
+Índice MiniSearch gerado (data/search-index.json)
    ↓
-Web App estático (busca executada no cliente)
+Next.js exportado para frontend/out/ (busca executada no cliente)
    ↓
 Usuário
 ```
+
+O índice `frontend/data/search-index.json` é gerado pelo script de build e ignorado pelo Git; não o edite manualmente. Os detalhes do fluxo e dos estados da interface estão no [Guia do frontend](./GUIA-FRONTEND.md).
+
+#### Fluxo implementado
+
+1. `validate-data.ts` verifica os schemas, IDs, ícones e relações entre atalhos, aplicativos, plataformas, categorias e fontes.
+2. `build-index.ts` compila títulos, descrições, notas, teclas e categorias em um índice MiniSearch.
+3. `DiscoveryApp` carrega o catálogo e o índice no navegador. A busca textual ordena os atalhos; os blocos selecionados filtram os resultados em conjunto.
+4. As sugestões de blocos vêm dos nomes e aliases dos dados. A plataforma pode ser pré-selecionada pelo navegador, alterada manualmente ou removida.
+5. Os resultados exibem contexto e fonte. A ação “Copiar atalho” usa a área de transferência e anuncia o sucesso ou a falha.
+6. A faixa de ícones é independente: ela mostra visualmente os aplicativos, sem selecionar nem filtrar resultados.
 
 **Por que assim:**
 
@@ -604,16 +618,18 @@ Para a fase com backend: um banco relacional (ex.: PostgreSQL), uma API própria
 ```
 .
 ├── frontend/
-│   ├── app/                   # Página estática e estilos globais
-│   ├── components/            # Busca, catálogo, resultados e layout
-│   ├── data/                  # Entidades e atalhos em JSON
-│   ├── lib/                   # Schemas Zod, catálogo, busca e testes unitários
-│   ├── scripts/               # Validação e geração do índice
-│   ├── next.config.ts
-│   └── package.json
+│   ├── app/                   # Entrada da página, layout, metadados e CSS global
+│   ├── components/            # Interface da busca e faixa decorativa
+│   ├── data/                  # Dados JSON e índice de busca gerado
+│   ├── lib/                   # Schemas, carregamento do catálogo e busca
+│   ├── public/app-icons/      # Ícones SVG locais dos aplicativos
+│   ├── scripts/               # Validação dos dados e geração do índice
+│   ├── next.config.ts         # Exportação estática do Next.js
+│   └── package.json           # Scripts e dependências do frontend
 ├── .gitignore
 ├── package.json               # Workspace e scripts usados na raiz
 ├── package-lock.json
+├── GUIA-FRONTEND.md           # Manual técnico para entender e alterar o frontend
 ├── CONTRIBUTING.md
 ├── CODE_OF_CONDUCT.md
 ├── LICENSE
@@ -637,8 +653,8 @@ Para a fase com backend: um banco relacional (ex.: PostgreSQL), uma API própria
 
 ```bash
 # Clonar o repositório
-git clone https://github.com/<usuario>/<repositorio>.git
-cd <repositorio>
+git clone https://github.com/CyberJonathan/IndexSemOlho.git
+cd IndexSemOlho
 
 # Instalar dependências
 npm install
@@ -662,32 +678,17 @@ axe e verificações manuais com NVDA/VoiceOver ainda não estão configurados.
 
 ---
 
-## ✦ Guia de implementação do protótipo
+## ✦ Como evoluir o protótipo
 
-Esta seção existe para orientar quem — pessoa ou assistente de código com IA — for construir o primeiro protótipo a partir deste README.
+O frontend já está implementado. Para localizar a lógica antes de alterar o código, comece pelo [Guia do frontend](./GUIA-FRONTEND.md), que explica a estrutura, a busca, os filtros, os dados, os estilos, a acessibilidade e os comandos de validação.
 
-### Regras
+Princípios para novas mudanças:
 
-1. **Construa apenas o que está marcado como 🟢 MVP.** Itens 🟡 e 🔵 não devem ser implementados agora, nem simulados na interface (sem botões "em breve" para recursos inexistentes, exceto se pedido).
-2. **Se nenhuma outra decisão for informada, use a stack recomendada**: TypeScript + Next.js (exportação estática) + React + Tailwind CSS + MiniSearch + Zod.
-3. **Não invente atalhos.** Use apenas atalhos amplamente documentados nas fontes oficiais e registre a URL da fonte. Itens cuja exatidão não puder ser garantida devem usar `verification.status = "pending"`.
-4. **Dados separados do código.** Nenhum aplicativo, plataforma ou categoria fixo em componentes; tudo vem de `data/`.
-5. **Acessibilidade não é etapa final.** Cada componente deve nascer operável por teclado e com semântica correta.
-6. **Interface em português do Brasil**, com textos centralizados em um único lugar para facilitar internacionalização futura.
-7. **Detecte o sistema operacional** do usuário para pré-selecionar a plataforma e exibir teclas no formato certo (ex.: `⌘` no macOS), sempre permitindo que o usuário troque.
-
-### Ordem sugerida de construção
-
-1. Configuração do projeto, tokens de design (paleta, tipografia, espaçamento) e layout base com skip link.
-2. Tipos e schemas do modelo de dados; arquivos em `data/` com dados de exemplo (mínimo de ~10 itens por aplicativo do MVP).
-3. Script de validação dos dados.
-4. Lógica de busca: índice, busca por texto, filtros por bloco, parsing de texto em sugestões de blocos.
-5. Componente de busca (combobox acessível com blocos removíveis e atalho `Ctrl/⌘ + K`).
-6. Lista e cartão de resultados, com copiar e região `aria-live`.
-7. Carrossel de aplicativos.
-8. Hero, navegação, seção "sobre" e rodapé.
-9. Responsividade, `prefers-reduced-motion` e revisão de contraste.
-10. Testes (unidade da busca, e2e do fluxo principal, axe) e checklist dos [critérios de aceite](#critérios-de-aceite-do-mvp).
+1. **Mantenha os dados separados da interface.** Novos aplicativos, plataformas, categorias e atalhos devem ser registros JSON validados, não listas duplicadas em componentes.
+2. **Não publique atalhos sem fonte.** Confira a documentação, registre a URL e mantenha status e data de verificação consistentes.
+3. **Preserve a separação de responsabilidades.** A faixa de ícones é decorativa; o catálogo funcional é que seleciona aplicativos.
+4. **Considere teclado, leitores de tela e movimento reduzido** ao alterar componentes.
+5. **Rode validação, testes, lint e build** antes de considerar a mudança concluída.
 
 ---
 
@@ -703,10 +704,10 @@ Esta seção existe para orientar quem — pessoa ou assistente de código com I
 
 ### Fase 1 — MVP *(em andamento)* 🟢
 - [x] Modelo de dados e validação
-- [ ] Catálogo inicial (100–300 itens com fonte)
+- [ ] Catálogo ampliado (meta de 100–300 itens com fonte; hoje são 33)
 - [x] Busca com blocos e sugestões (primeira versão)
 - [x] Resultados contextualizados (primeira versão)
-- [ ] Carrossel de aplicativos
+- [x] Faixa decorativa contínua de ícones
 - [x] Landing page responsiva (primeira versão)
 - [ ] Conformidade WCAG 2.2 AA e testes com leitores de tela
 - [ ] Publicação da primeira versão

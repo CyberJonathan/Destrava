@@ -1,11 +1,52 @@
 [
   {
+    "id": "github",
+    "name": "GitHub",
+    "shortName": "GitHub",
+    "aliases": ["github", "git hub", "gh"],
+    "description": "Plataforma de hospedagem e colaboração de código.",
+    "icon": "/app-icons/github.svg",
+    "platforms": ["windows", "macos", "linux"],
+    "website": "https://github.com/"
+  },
+  {
     "id": "vscode",
     "name": "Visual Studio Code",
     "shortName": "VS Code",
     "aliases": ["vscode", "visual studio code", "code"],
     "description": "Editor de código-fonte da Microsoft.",
+    "icon": "/app-icons/vscode.svg",
     "platforms": ["windows", "macos", "linux"],
     "website": "https://code.visualstudio.com/"
+  },
+  {
+    "id": "chrome",
+    "name": "Google Chrome",
+    "shortName": "Chrome",
+    "aliases": ["chrome", "google chrome", "navegador"],
+    "description": "Navegador web desenvolvido pelo Google.",
+    "icon": "/app-icons/chrome.svg",
+    "platforms": ["windows", "macos", "linux"],
+    "website": "https://www.google.com/chrome/"
+  },
+  {
+    "id": "google",
+    "name": "Google",
+    "shortName": "Google",
+    "aliases": ["google", "busca google", "pesquisa"],
+    "description": "Serviço de busca e conjunto de ferramentas web.",
+    "icon": "/app-icons/google.svg",
+    "platforms": ["windows", "macos", "linux"],
+    "website": "https://www.google.com/"
+  },
+  {
+    "id": "whatsapp",
+    "name": "WhatsApp",
+    "shortName": "WhatsApp",
+    "aliases": ["whatsapp", "zap", "mensagens"],
+    "description": "Aplicativo de mensagens e chamadas.",
+    "icon": "/app-icons/whatsapp.svg",
+    "platforms": ["windows", "macos", "linux"],
+    "website": "https://www.whatsapp.com/"
   }
 ]

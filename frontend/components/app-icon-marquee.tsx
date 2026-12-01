@@ -1,25 +1,23 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import Image from 'next/image'
+import { useEffect, useMemo, useRef } from 'react'
 import type { Application } from '@/lib/schema'
 
-const ICON_SLOT_WIDTH = 64
-const ICON_GAP = 72
-const MIN_GROUP_WIDTH = 2200
-const TRACK_SPEED = 42
+const ICON_SLOT_WIDTH = 160
+const ICON_GAP = 112
+const MIN_GROUP_WIDTH = 2800
+const TRACK_SPEED = 18
+const MIN_SCALE = 0.65
+const MAX_SCALE = 2.2
 
 type AppIconMarqueeProps = {
   applications: Application[]
 }
 
-function monogram(name: string): string {
-  return name.replace(/\s+/g, '').slice(0, 2).toUpperCase()
-}
-
 export default function AppIconMarquee({
   applications,
 }: AppIconMarqueeProps) {
-  const [isPaused, setIsPaused] = useState(false)
   const visualRef = useRef<HTMLDivElement>(null)
   const groupRef = useRef<HTMLDivElement>(null)
 
@@ -51,43 +49,38 @@ export default function AppIconMarquee({
       visual.querySelectorAll<HTMLElement>('.app-marquee-item'),
     ).map((element) => ({
       element,
-      badge: element.querySelector<HTMLElement>('.app-marquee-badge'),
+      icon: element.querySelector<HTMLElement>('.app-marquee-icon'),
     }))
+    const itemHalfWidth = icons[0]
+      ? icons[0].element.offsetWidth / 2
+      : ICON_SLOT_WIDTH / 2
     let frame = 0
 
-    const setStaticAppearance = () => {
-      for (const { element, badge } of icons) {
-        element.style.transform = 'scale(0.9)'
-        element.style.opacity = '0.65'
-        if (badge) {
-          badge.style.borderColor = 'var(--color-border)'
-          badge.style.backgroundColor = 'var(--color-surface)'
-        }
-      }
-    }
-
-    const updateHighlights = () => {
+    const updateHighlights = (keepAnimating = true) => {
       const bounds = visual.getBoundingClientRect()
       const center = bounds.left + bounds.width / 2
-      const edgeDistance = Math.max(1, bounds.width / 2 + ICON_SLOT_WIDTH / 2)
+      const edgeDistance = Math.max(1, bounds.width / 2 + itemHalfWidth)
 
-      for (const { element, badge } of icons) {
+      for (const { element, icon } of icons) {
         const rect = element.getBoundingClientRect()
         const distance = Math.abs(rect.left + rect.width / 2 - center)
         const proximity = Math.max(0, 1 - distance / edgeDistance)
         const emphasis = proximity ** 1.2
-        const scale = 0.7 + emphasis * 0.65
-        const opacity = 0.3 + emphasis * 0.7
+        const scale = MIN_SCALE + emphasis * (MAX_SCALE - MIN_SCALE)
+        const opacity = 0.25 + emphasis * 0.75
 
         element.style.transform = `scale(${scale.toFixed(3)})`
         element.style.opacity = opacity.toFixed(3)
-        if (badge) {
-          badge.style.borderColor = `rgba(16, 185, 129, ${(emphasis * 0.42).toFixed(3)})`
-          badge.style.backgroundColor = `rgba(16, 185, 129, ${(emphasis * 0.08).toFixed(3)})`
+        if (icon) {
+          const blur = (emphasis * 14).toFixed(1)
+          const glowOpacity = (emphasis * 0.34).toFixed(2)
+          icon.style.filter = `drop-shadow(0 0 ${blur}px rgba(16, 185, 129, ${glowOpacity}))`
         }
       }
 
-      frame = window.requestAnimationFrame(updateHighlights)
+      if (keepAnimating) {
+        frame = window.requestAnimationFrame(() => updateHighlights())
+      }
     }
 
     const setAnimationState = () => {
@@ -95,9 +88,9 @@ export default function AppIconMarquee({
       frame = 0
 
       if (reduceMotion.matches) {
-        setStaticAppearance()
-      } else if (!isPaused) {
-        frame = window.requestAnimationFrame(updateHighlights)
+        updateHighlights(false)
+      } else {
+        frame = window.requestAnimationFrame(() => updateHighlights())
       }
     }
 
@@ -120,26 +113,15 @@ export default function AppIconMarquee({
       resizeObserver.disconnect()
       reduceMotion.removeEventListener('change', setAnimationState)
     }
-  }, [isPaused, repeatedApplications.length])
+  }, [repeatedApplications.length])
 
   if (repeatedApplications.length === 0) return null
 
   return (
     <div className="app-marquee">
-      <div className="app-marquee-toolbar">
-        <button
-          className="app-marquee-pause"
-          type="button"
-          onClick={() => setIsPaused((paused) => !paused)}
-        >
-          <span aria-hidden="true">{isPaused ? '▶' : 'Ⅱ'}</span>
-          {isPaused ? 'Retomar movimento' : 'Pausar movimento'}
-        </button>
-      </div>
       <div
         ref={visualRef}
         className="app-marquee-visual"
-        data-paused={isPaused}
         aria-hidden="true"
       >
         <div className="app-marquee-track">
@@ -155,7 +137,15 @@ export default function AppIconMarquee({
                   key={`${groupIndex}-${application.id}-${index}`}
                 >
                   <span className="app-marquee-badge">
-                    {monogram(application.shortName)}
+                    <Image
+                      className="app-marquee-icon"
+                      src={application.icon}
+                      alt=""
+                      width={128}
+                      height={128}
+                      loading="eager"
+                      unoptimized
+                    />
                   </span>
                 </span>
               ))}
