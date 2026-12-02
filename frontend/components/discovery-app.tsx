@@ -312,7 +312,14 @@ export default function DiscoveryApp() {
       <header className="site-header">
         <a className="wordmark" href="#" aria-label="Início">
           <span className="wordmark-icon" aria-hidden="true">
-            ↗
+            <Image
+              className="wordmark-icon-image"
+              src="/img/luneta-icon.png"
+              alt=""
+              width={24}
+              height={24}
+              unoptimized
+            />
           </span>
           <span>Destrava</span>
         </a>
@@ -434,13 +441,15 @@ export default function DiscoveryApp() {
                 </ul>
               )}
             </div>
-            <p className="search-help" id="search-help">
-              Adicione filtros com <kbd>Enter</kbd>
-              <span aria-hidden="true"> · </span>
-              <span className="desktop-help">
-                A busca está sempre a um atalho de distância
-              </span>
-            </p>
+                <p className="search-help" id="search-help">
+                <span className="search-help-hint">
+                  Adicione filtros com <kbd>Enter</kbd>
+                </span>
+                <span aria-hidden="true"> · </span>
+                <span className="desktop-help">
+                  A busca está sempre a um atalho de distância
+                </span>
+              </p>
           </div>
         </section>
 
