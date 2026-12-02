@@ -152,16 +152,16 @@ export default function AppIconMarquee({
                     aria-hidden="true"
                     style={{
                       position: 'absolute',
-                      bottom: '-22%',
+                      bottom: '-8%',
                       left: '50%',
                       zIndex: 0,
-                      width: '118%',
-                      height: '34%',
+                      width: '112%',
+                      height: '26%',
                       transform: 'translateX(-50%)',
                       borderRadius: '50%',
                       background:
                         'radial-gradient(ellipse at center, rgba(16, 185, 129, 0.42) 0%, rgba(16, 185, 129, 0.22) 28%, rgba(16, 185, 129, 0.08) 56%, transparent 78%)',
-                      filter: 'blur(20px)',
+                      filter: 'blur(16px)',
                       opacity: 0,
                       pointerEvents: 'none',
                     }}
@@ -171,7 +171,7 @@ export default function AppIconMarquee({
                     aria-hidden="true"
                     style={{
                       position: 'absolute',
-                      bottom: '-14%',
+                      bottom: '-4%',
                       left: '50%',
                       zIndex: 0,
                       width: '56%',
