@@ -312,16 +312,9 @@ export default function DiscoveryApp() {
       <header className="site-header">
         <a className="wordmark" href="#" aria-label="Início">
           <span className="wordmark-icon" aria-hidden="true">
-            <Image
-              className="wordmark-icon-image"
-              src="/img/luneta-icon.png"
-              alt=""
-              width={24}
-              height={24}
-              unoptimized
-            />
+            <span className="wordmark-icon-image" />
           </span>
-          <span>Destrava</span>
+          <span>DESTRAVA</span>
         </a>
         <nav aria-label="Navegação principal">
           <a href="#explorar">Explorar</a>
@@ -333,7 +326,7 @@ export default function DiscoveryApp() {
       <main id="conteudo">
         <section className="hero" aria-labelledby="hero-title">
           <p className="eyebrow">
-            <span className="status-dot" aria-hidden="true" />
+            <span className="status-binoculos" aria-hidden="true" />
             Descoberta digital, com contexto
           </p>
           <AppIconMarquee applications={applications} />
@@ -634,7 +627,7 @@ export default function DiscoveryApp() {
                               target="_blank"
                               rel="noreferrer"
                             >
-                              <span className="status-dot" aria-hidden="true" />
+                              <span className="status-binoculos" aria-hidden="true" />
                               {shortcut.verification.status === 'official'
                                 ? 'Fonte oficial'
                                 : shortcut.verification.status === 'community'
