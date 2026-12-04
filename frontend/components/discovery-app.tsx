@@ -340,9 +340,7 @@ export default function DiscoveryApp() {
 
           <div className="search-area" id="explorar">
             <div className="search-box">
-              <span className="search-icon" aria-hidden="true">
-                ⌕
-              </span>
+              <span className="search-icon" aria-hidden="true" />
               <ul className="selected-blocks" aria-label="Filtros selecionados">
                 {activeBlocks.map((block) => (
                   <li key={`${block.type}-${block.id}`}>

@@ -282,9 +282,13 @@ h1 span {
 
 .search-icon {
   flex: 0 0 auto;
-  color: var(--color-accent);
-  font-size: 1.65rem;
-  line-height: 1;
+  width: 1.65rem;
+  height: 1.65rem;
+  mask-image: url('/img/icone busca.png');
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  background-color: var(--color-accent);
 }
 
 .selected-blocks {
@@ -951,7 +955,8 @@ h2 {
   }
 
   .search-icon {
-    font-size: 1.4rem;
+    width: 1.4rem;
+    height: 1.4rem;
   }
 
   .search-box input {
