@@ -261,15 +261,22 @@ export default function DiscoveryApp() {
   }, [activeBlocks, query])
 
   const addBlock = (suggestion: Suggestion) => {
-    const newBlock = {
-        type: suggestion.type,
-        id: suggestion.id,
-        label: suggestion.label,
-      }
+    const newBlock: SearchBlock = {
+      type: suggestion.type,
+      id: suggestion.id,
+      label: suggestion.label,
+    }
     if (newBlock.type === 'platform') {
       setPlatformOverride(newBlock)
     } else {
-      setBlocks((current) => [...current, newBlock])
+      setBlocks((current) =>
+        current.some(
+          (block) =>
+            block.type === newBlock.type && block.id === newBlock.id,
+        )
+          ? current
+          : [...current, newBlock],
+      )
     }
     setQuery('')
     setActiveSuggestion(0)
@@ -344,7 +351,7 @@ export default function DiscoveryApp() {
           <span className="wordmark-icon" aria-hidden="true">
             <LighthouseMark />
           </span>
-          <span>FAROL</span>
+          <span className="wordmark-text">Farol</span>
         </a>
         <nav aria-label="Navegação principal">
           <a href="#explorar">Explorar</a>
