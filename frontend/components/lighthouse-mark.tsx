@@ -10,9 +10,10 @@ function LighthouseBody() {
     >
       <g
         fill="#101613"
-        stroke="#27362d"
+        stroke="#22c55e"
         strokeLinejoin="round"
         strokeWidth="2.5"
+        className="lighthouse-outline"
       >
         <path d="M37 118 Q64 108 91 118 L96 124 H32 Z" />
         <path d="M50 58 H78 L88 111 Q64 119 40 111 Z" />
@@ -56,8 +57,10 @@ function LighthouseLens() {
       <path
         d="M60 27 V47 M68 27 V47 M49 25 V49 M79 25 V49"
         fill="none"
-        stroke="#111a14"
+        stroke="#22c55e"
         strokeWidth="3"
+        strokeOpacity="0.25"
+        className="lighthouse-lens-outline"
       />
     </svg>
   )

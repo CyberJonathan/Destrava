@@ -176,6 +176,18 @@ input:focus-visible {
   pointer-events: none;
 }
 
+/* Contorno do farol: sutil no estado normal, destacado no hover */
+.lighthouse-outline,
+.lighthouse-lens-outline {
+  stroke-opacity: 0.25;
+  transition: stroke-opacity 0.25s ease;
+}
+
+.site-header .wordmark:hover .lighthouse-outline,
+.site-header .wordmark:hover .lighthouse-lens-outline {
+  stroke-opacity: 1;
+}
+
 .lighthouse-body {
   z-index: 1;
 }
