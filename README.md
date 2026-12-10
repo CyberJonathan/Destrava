@@ -1,6 +1,6 @@
 <div align="center">
 
-# [NOME DO PROJETO]
+# [Farol]
 
 ### Uma biblioteca universal de interação digital.
 
