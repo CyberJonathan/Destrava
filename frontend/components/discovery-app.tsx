@@ -194,6 +194,8 @@ export default function DiscoveryApp() {
   const [carouselIndex, setCarouselIndex] = useState(0)
   const [copyMessage, setCopyMessage] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
+  const filterListRef = useRef<HTMLUListElement>(null)
+  const focusAfterFilterChangeRef = useRef<string | null>(null)
   const detectedPlatformId = useSyncExternalStore(
     subscribeToPlatformChanges,
     detectPlatform,
@@ -234,6 +236,24 @@ export default function DiscoveryApp() {
     () => [...(currentPlatform ? [currentPlatform] : []), ...blocks],
     [blocks, currentPlatform],
   )
+
+  useEffect(() => {
+    const focusTarget = focusAfterFilterChangeRef.current
+    if (!focusTarget) return
+
+    focusAfterFilterChangeRef.current = null
+    if (focusTarget === 'search') {
+      searchRef.current?.focus()
+      return
+    }
+
+    const targetButton = Array.from(
+      filterListRef.current?.querySelectorAll<HTMLButtonElement>(
+        '[data-filter-key]',
+      ) ?? [],
+    ).find((button) => button.dataset.filterKey === focusTarget)
+    ;(targetButton ?? searchRef.current)?.focus()
+  }, [activeBlocks])
 
   const availableSuggestions = useMemo(() => {
     const text = query.trim()
@@ -283,7 +303,32 @@ export default function DiscoveryApp() {
     searchRef.current?.focus()
   }
 
-  const removeBlock = (id: string, type: BlockType) => {
+  const removeBlock = (
+    id: string,
+    type: BlockType,
+    restoreFilterFocus = false,
+  ) => {
+    if (restoreFilterFocus) {
+      const removedIndex = activeBlocks.findIndex(
+        (block) => block.id === id && block.type === type,
+      )
+      const remainingBlocks = activeBlocks.filter(
+        (block) => block.id !== id || block.type !== type,
+      )
+      const nextBlock =
+        remainingBlocks.length > 0
+          ? remainingBlocks[
+              Math.min(
+                Math.max(removedIndex, 0),
+                remainingBlocks.length - 1,
+              )
+            ]
+          : undefined
+      focusAfterFilterChangeRef.current = nextBlock
+        ? `filter:${nextBlock.type}:${nextBlock.id}`
+        : 'search'
+    }
+
     if (type === 'platform') {
       setPlatformOverride(null)
     } else {
@@ -291,6 +336,12 @@ export default function DiscoveryApp() {
         current.filter((block) => block.id !== id || block.type !== type),
       )
     }
+  }
+
+  const clearAllBlocks = () => {
+    focusAfterFilterChangeRef.current = 'search'
+    setPlatformOverride(null)
+    setBlocks([])
   }
 
   const handleSearchKeyDown = (
@@ -375,65 +426,97 @@ export default function DiscoveryApp() {
             usa todos os dias.
           </p>
 
-          <div className="search-area" id="explorar">
-            <div className="search-box">
-              <span className="search-icon" aria-hidden="true" />
-              <ul className="selected-blocks" aria-label="Filtros selecionados">
-                {activeBlocks.map((block) => (
-                  <li key={`${block.type}-${block.id}`}>
-                    <span className="filter-chip">
-                      <span className="filter-type">
-                        {typeLabels[block.type]}
-                      </span>
-                      {block.label}
-                      <button
-                        type="button"
-                        aria-label={`Remover filtro ${block.label}`}
-                        onClick={() => removeBlock(block.id, block.type)}
-                      >
-                        <span aria-hidden="true">×</span>
-                      </button>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <input
-                ref={searchRef}
-                id="shortcut-search"
-                type="text"
-                role="combobox"
-                aria-label="Buscar atalhos ou filtros"
-                aria-autocomplete="list"
-                aria-haspopup="listbox"
-                aria-expanded={availableSuggestions.length > 0}
-                aria-describedby="search-help"
-                aria-controls="search-suggestions"
-                aria-activedescendant={
-                  availableSuggestions[activeSuggestion]
-                    ? `suggestion-${availableSuggestions[activeSuggestion].type}-${availableSuggestions[activeSuggestion].id}`
-                    : undefined
-                }
-                autoComplete="off"
-                placeholder="Busque um aplicativo, ação ou atalho..."
-                value={query}
-                onChange={(event) => {
-                  setQuery(event.target.value)
-                  setActiveSuggestion(0)
-                }}
-                onKeyDown={handleSearchKeyDown}
-              />
-              <kbd className="shortcut-hint">
-                {selectedPlatform === 'macos' ? '⌘' : 'Ctrl'} K
-              </kbd>
-              {query && (
-                <button
-                  type="button"
-                  className="clear-search"
-                  aria-label="Limpar busca"
-                  onClick={() => setQuery('')}
+          <div
+            className="search-area"
+            id="explorar"
+            role="search"
+            aria-label="Pesquisa de atalhos e filtros aplicados"
+          >
+            <div className="search-stack">
+              <div className="search-box">
+                <span className="search-icon" aria-hidden="true" />
+                <input
+                  ref={searchRef}
+                  id="shortcut-search"
+                  type="text"
+                  role="combobox"
+                  aria-label="Buscar atalhos ou filtros"
+                  aria-autocomplete="list"
+                  aria-haspopup="listbox"
+                  aria-expanded={availableSuggestions.length > 0}
+                  aria-describedby="search-help"
+                  aria-controls="search-suggestions"
+                  aria-activedescendant={
+                    availableSuggestions[activeSuggestion]
+                      ? `suggestion-${availableSuggestions[activeSuggestion].type}-${availableSuggestions[activeSuggestion].id}`
+                      : undefined
+                  }
+                  autoComplete="off"
+                  placeholder="Busque atalhos..."
+                  value={query}
+                  onChange={(event) => {
+                    setQuery(event.target.value)
+                    setActiveSuggestion(0)
+                  }}
+                  onKeyDown={handleSearchKeyDown}
+                />
+                <kbd className="shortcut-hint">
+                  {selectedPlatform === 'macos' ? '⌘' : 'Ctrl'} K
+                </kbd>
+                {query && (
+                  <button
+                    type="button"
+                    className="clear-search"
+                    aria-label="Limpar busca"
+                    onClick={() => setQuery('')}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+              {activeBlocks.length > 0 && (
+                <section
+                  className="selected-filters"
+                  aria-labelledby="selected-filters-title"
                 >
-                  ×
-                </button>
+                  <div className="selected-filters-heading">
+                    <h2 id="selected-filters-title">Filtros aplicados</h2>
+                    <button
+                      type="button"
+                      className="clear-all-filters"
+                      aria-controls="selected-filters-list"
+                      onClick={clearAllBlocks}
+                    >
+                      Limpar todos os filtros
+                    </button>
+                  </div>
+                  <ul
+                    id="selected-filters-list"
+                    ref={filterListRef}
+                    className="selected-blocks"
+                  >
+                    {activeBlocks.map((block) => (
+                      <li key={`${block.type}-${block.id}`}>
+                        <span className="filter-chip">
+                          <span className="filter-type">
+                            {typeLabels[block.type]}
+                          </span>
+                          {block.label}
+                          <button
+                            type="button"
+                            aria-label={`Remover filtro ${typeLabels[block.type]}: ${block.label}`}
+                            data-filter-key={`filter:${block.type}:${block.id}`}
+                            onClick={() =>
+                              removeBlock(block.id, block.type, true)
+                            }
+                          >
+                            <span aria-hidden="true">×</span>
+                          </button>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               )}
               {availableSuggestions.length > 0 && (
                 <ul
@@ -469,15 +552,15 @@ export default function DiscoveryApp() {
                 </ul>
               )}
             </div>
-                <p className="search-help" id="search-help">
-                <span className="search-help-hint">
-                  Adicione filtros com <kbd>Enter</kbd>
-                </span>
-                <span aria-hidden="true"> · </span>
-                <span className="desktop-help">
-                  A busca está sempre a um atalho de distância
-                </span>
-              </p>
+            <p className="search-help" id="search-help">
+              <span className="search-help-hint">
+                Adicione filtros com <kbd>Enter</kbd>
+              </span>
+              <span aria-hidden="true"> · </span>
+              <span className="desktop-help">
+                A busca está sempre a um atalho de distância
+              </span>
+            </p>
           </div>
         </section>
 
@@ -580,7 +663,7 @@ export default function DiscoveryApp() {
               {results.length} {results.length === 1 ? 'resultado' : 'resultados'}
             </span>
           </div>
-          <p className="sr-only" aria-live="polite" aria-atomic="true">
+          <p className="sr-only" role="status" aria-atomic="true">
             {`${results.length} ${results.length === 1 ? 'resultado encontrado' : 'resultados encontrados'}.`}
           </p>
           {results.length > 0 ? (
