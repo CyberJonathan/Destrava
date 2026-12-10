@@ -139,15 +139,149 @@ input:focus-visible {
     drop-shadow(0 4px 12px rgba(34, 197, 94, 0.25));
 }
 
-.wordmark-icon-image {
-  width: 1.4rem;
-  height: 1.4rem;
-  object-fit: contain;
-  mask-image: url('/img/binoculos.png');
-  mask-size: contain;
-  mask-repeat: no-repeat;
-  mask-position: center;
-  background-color: #22c55e;
+.site-header .wordmark-icon {
+  overflow: visible;
+  transform: none;
+  filter:
+    drop-shadow(0 0 6px rgb(34 197 94 / 35%))
+    drop-shadow(0 4px 12px rgb(34 197 94 / 16%));
+}
+
+.lighthouse-mark {
+  --lighthouse-speed: 4.2s;
+
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  perspective: 4rem;
+  perspective-origin: 50% 29%;
+}
+
+.lighthouse-scene {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.lighthouse-body,
+.lighthouse-lens,
+.lighthouse-glow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.lighthouse-body {
+  z-index: 1;
+}
+
+.lighthouse-glow {
+  z-index: 2;
+  opacity: 0.8;
+  transition: opacity 0.25s ease;
+}
+
+.site-header .wordmark-icon:hover .lighthouse-glow {
+  opacity: 1;
+}
+
+.lighthouse-lens {
+  z-index: 4;
+}
+
+.lighthouse-beam {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  opacity: 0;
+  pointer-events: none;
+  transform: rotateY(0deg);
+  transform-origin: 50% 28.9%;
+  transform-style: preserve-3d;
+  transition:
+    opacity 0.25s ease-out,
+    transform 0.32s ease-out;
+}
+
+.lighthouse-beam svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.lighthouse-beam--rear {
+  z-index: 0;
+}
+
+.lighthouse-beam--front {
+  z-index: 3;
+}
+
+.site-header .wordmark-icon:hover .lighthouse-beam--rear {
+  animation:
+    lighthouse-rotate-y var(--lighthouse-speed) linear infinite,
+    lighthouse-rear-visibility var(--lighthouse-speed) linear infinite;
+}
+
+.site-header .wordmark-icon:hover .lighthouse-beam--front {
+  animation:
+    lighthouse-rotate-y var(--lighthouse-speed) linear infinite,
+    lighthouse-front-visibility var(--lighthouse-speed) linear infinite;
+}
+
+.site-header .wordmark:hover .wordmark-icon {
+  transform: none;
+  filter:
+    drop-shadow(0 0 6px rgb(34 197 94 / 35%))
+    drop-shadow(0 4px 12px rgb(34 197 94 / 16%));
+}
+
+.site-header .wordmark-icon {
+  transition: filter 0.25s ease;
+}
+
+@keyframes lighthouse-rotate-y {
+  to {
+    transform: rotateY(1turn);
+  }
+}
+
+@keyframes lighthouse-front-visibility {
+  0%,
+  12%,
+  100% {
+    opacity: 0.78;
+  }
+
+  20%,
+  30%,
+  70%,
+  80% {
+    opacity: 0;
+  }
+}
+
+@keyframes lighthouse-rear-visibility {
+  0%,
+  20%,
+  80%,
+  100% {
+    opacity: 0;
+  }
+
+  30%,
+  70% {
+    opacity: 0.32;
+  }
 }
 
 .wordmark:hover {
@@ -160,10 +294,6 @@ input:focus-visible {
   filter: 
     drop-shadow(0 0 10px rgba(34, 197, 94, 0.9)) 
     drop-shadow(0 4px 18px rgba(34, 197, 94, 0.5));
-}
-
-.wordmark:hover .wordmark-icon-image {
-  background-color: #4ade80; /* Um verde neon ligeiramente mais claro no hover */
 }
 
 .site-header nav {
@@ -1127,5 +1257,22 @@ h2 {
   .app-marquee-track {
     animation: none !important;
     transform: none !important;
+  }
+
+  .lighthouse-beam {
+    animation: none !important;
+    transform: rotateY(0deg) !important;
+  }
+
+  .site-header .wordmark-icon:hover .lighthouse-beam {
+    opacity: 0 !important;
+  }
+
+  .site-header .wordmark-icon:hover .lighthouse-beam--front {
+    opacity: 0.78 !important;
+  }
+
+  .site-header .wordmark-icon:hover .lighthouse-beam--rear {
+    opacity: 0 !important;
   }
 }

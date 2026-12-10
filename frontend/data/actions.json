@@ -1,0 +1,91 @@
+[
+  {
+    "id": "copy-line",
+    "titles": { "pt-BR": "Copiar linha" },
+    "descriptions": {
+      "pt-BR": "Copia a linha atual quando não há texto selecionado."
+    },
+    "aliases": { "pt-BR": ["copiar linha", "duplicar linha"] },
+    "categoryIds": ["editing"]
+  },
+  {
+    "id": "undo",
+    "titles": { "pt-BR": "Desfazer" },
+    "descriptions": { "pt-BR": "Desfaz a última alteração no editor." },
+    "aliases": { "pt-BR": ["desfazer", "reverter alteração"] },
+    "categoryIds": ["editing"]
+  },
+  {
+    "id": "find-in-editor",
+    "titles": { "pt-BR": "Localizar no editor" },
+    "descriptions": { "pt-BR": "Abre a busca no conteúdo do editor." },
+    "aliases": { "pt-BR": ["localizar", "buscar no editor"] },
+    "categoryIds": ["search"]
+  },
+  {
+    "id": "toggle-line-comment",
+    "titles": { "pt-BR": "Alternar comentário de linha" },
+    "descriptions": {
+      "pt-BR": "Comenta ou remove o comentário da linha ou seleção."
+    },
+    "aliases": { "pt-BR": ["comentar linha", "remover comentário"] },
+    "categoryIds": ["editing"]
+  },
+  {
+    "id": "go-to-line-start",
+    "titles": { "pt-BR": "Ir ao início da linha" },
+    "descriptions": {
+      "pt-BR": "Move o cursor para o início da linha atual."
+    },
+    "aliases": { "pt-BR": ["início da linha", "começo da linha"] },
+    "categoryIds": ["navigation", "accessibility"]
+  },
+  {
+    "id": "go-to-line-end",
+    "titles": { "pt-BR": "Ir ao fim da linha" },
+    "descriptions": { "pt-BR": "Move o cursor para o fim da linha atual." },
+    "aliases": { "pt-BR": ["fim da linha", "final da linha"] },
+    "categoryIds": ["navigation", "accessibility"]
+  },
+  {
+    "id": "find-next-occurrence",
+    "titles": { "pt-BR": "Ir para a próxima ocorrência" },
+    "descriptions": {
+      "pt-BR": "Avança para a próxima ocorrência enquanto o campo de busca está focado."
+    },
+    "aliases": { "pt-BR": ["próxima ocorrência", "próximo resultado"] },
+    "categoryIds": ["search"]
+  },
+  {
+    "id": "go-to-definition",
+    "titles": { "pt-BR": "Ir para definição" },
+    "descriptions": { "pt-BR": "Abre a definição do símbolo no cursor." },
+    "aliases": { "pt-BR": ["definição", "navegar para definição"] },
+    "categoryIds": ["navigation"]
+  },
+  {
+    "id": "rename-symbol",
+    "titles": { "pt-BR": "Renomear símbolo" },
+    "descriptions": { "pt-BR": "Inicia a renomeação do símbolo no cursor." },
+    "aliases": { "pt-BR": ["renomear", "alterar nome do símbolo"] },
+    "categoryIds": ["editing"]
+  },
+  {
+    "id": "open-keyboard-shortcuts",
+    "titles": { "pt-BR": "Abrir editor de atalhos" },
+    "descriptions": {
+      "pt-BR": "Abre o editor para consultar ou personalizar atalhos."
+    },
+    "aliases": { "pt-BR": ["editor de atalhos", "personalizar atalhos"] },
+    "categoryIds": ["navigation", "accessibility"]
+  },
+  {
+    "id": "open-file-quickly",
+    "titles": { "pt-BR": "Abrir arquivo rapidamente" },
+    "descriptions": {
+      "pt-BR": "Abre a busca rápida de arquivos do projeto."
+    },
+    "aliases": { "pt-BR": ["abrir arquivo", "busca rápida de arquivos"] },
+    "categoryIds": ["navigation", "search"]
+  }
+]

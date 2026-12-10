@@ -10,18 +10,23 @@ import {
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import Image from 'next/image'
 import AppIconMarquee from './app-icon-marquee'
+import LighthouseMark from './lighthouse-mark'
 import {
   accessibilityFeatures,
   applications,
   categories,
+  actions,
+  interactions,
   interactionModes,
   platforms,
-  shortcuts,
   sources,
 } from '@/lib/catalog'
 import searchIndexData from '@/data/search-index.json'
-import { createShortcutSearchFromIndex, matchesQuery } from '@/lib/search'
-import type { Shortcut } from '@/lib/schema'
+import {
+  createInteractionSearchFromIndex,
+  matchesQuery,
+} from '@/lib/search'
+import type { Action, Interaction } from '@/lib/schema'
 
 type BlockType =
   | 'application'
@@ -49,7 +54,9 @@ const typeLabels: Record<BlockType, string> = {
 }
 
 const selectableApplications = applications.filter((application) =>
-  shortcuts.some((shortcut) => shortcut.applicationId === application.id),
+  interactions.some(
+    (interaction) => interaction.applicationId === application.id,
+  ),
 )
 
 const suggestions: Suggestion[] = [
@@ -85,8 +92,9 @@ const suggestions: Suggestion[] = [
   })),
 ]
 
-const searchCatalog = createShortcutSearchFromIndex(
-  shortcuts,
+const searchCatalog = createInteractionSearchFromIndex(
+  interactions,
+  actions,
   JSON.stringify(searchIndexData),
 )
 
@@ -133,30 +141,46 @@ function formatKey(key: string, platformId: string): string {
   return keyNames[key] ?? key
 }
 
-function shortcutForClipboard(shortcut: Shortcut): string {
+function actionText(
+  action: Action,
+  field: 'titles' | 'descriptions',
+  locale = 'pt-BR',
+): string {
+  const translations = action[field]
+  return translations[locale] ?? Object.values(translations)[0] ?? ''
+}
+
+function interactionForClipboard(interaction: Interaction): string {
   return (
-    shortcut.keys
+    interaction.keys
       ?.map((chord) =>
         chord
-          .map((key) => formatKey(key, shortcut.platformId))
+          .map((key) => formatKey(key, interaction.platformId))
           .join('+'),
       )
-      .join(' ') ?? ''
+      .join(' ') ??
+    interaction.command ??
+    interaction.gesture ??
+    ''
   )
 }
 
-function matchesBlock(shortcut: Shortcut, block: SearchBlock): boolean {
+function matchesBlock(
+  interaction: Interaction,
+  action: Action,
+  block: SearchBlock,
+): boolean {
   switch (block.type) {
     case 'application':
-      return shortcut.applicationId === block.id
+      return interaction.applicationId === block.id
     case 'platform':
-      return shortcut.platformId === block.id
+      return interaction.platformId === block.id
     case 'interaction':
-      return shortcut.interactionModeId === block.id
+      return interaction.interactionModeId === block.id
     case 'category':
-      return shortcut.categoryIds.includes(block.id)
+      return action.categoryIds.includes(block.id)
     case 'accessibility':
-      return shortcut.accessibilityFeatureIds?.includes(block.id) ?? false
+      return interaction.accessibilityFeatureIds?.includes(block.id) ?? false
   }
 }
 
@@ -229,8 +253,10 @@ export default function DiscoveryApp() {
   }, [activeBlocks, query])
 
   const results = useMemo(() => {
-    return searchCatalog(query).filter((shortcut) =>
-      activeBlocks.every((block) => matchesBlock(shortcut, block)),
+    return searchCatalog(query).filter(({ interaction, action }) =>
+      activeBlocks.every((block) =>
+        matchesBlock(interaction, action, block),
+      ),
     )
   }, [activeBlocks, query])
 
@@ -286,14 +312,18 @@ export default function DiscoveryApp() {
     }
   }
 
-  const copyShortcut = async (shortcut: Shortcut) => {
+  const copyInteraction = async (interaction: Interaction) => {
     try {
-      await navigator.clipboard.writeText(shortcutForClipboard(shortcut))
-      setCopyMessage('Atalho copiado.')
-    } catch (error) {
-      console.error('Não foi possível copiar o atalho.', error)
+      await navigator.clipboard.writeText(
+        interactionForClipboard(interaction),
+      )
       setCopyMessage(
-        'Não foi possível copiar. Selecione as teclas e copie manualmente.',
+        interaction.keys?.length ? 'Atalho copiado.' : 'Interação copiada.',
+      )
+    } catch (error) {
+      console.error('Não foi possível copiar a interação.', error)
+      setCopyMessage(
+        'Não foi possível copiar. Selecione o conteúdo e copie manualmente.',
       )
     }
   }
@@ -312,9 +342,9 @@ export default function DiscoveryApp() {
       <header className="site-header">
         <a className="wordmark" href="#" aria-label="Início">
           <span className="wordmark-icon" aria-hidden="true">
-            <span className="wordmark-icon-image" />
+            <LighthouseMark />
           </span>
-          <span>DESTRAVA</span>
+          <span>FAROL</span>
         </a>
         <nav aria-label="Navegação principal">
           <a href="#explorar">Explorar</a>
@@ -548,61 +578,75 @@ export default function DiscoveryApp() {
           </p>
           {results.length > 0 ? (
             <ul className="result-list">
-              {results.map((shortcut) => {
+              {results.map(({ interaction, action }) => {
                 const application = applications.find(
-                  (item) => item.id === shortcut.applicationId,
+                  (item) => item.id === interaction.applicationId,
                 )
                 const platform = platforms.find(
-                  (item) => item.id === shortcut.platformId,
+                  (item) => item.id === interaction.platformId,
                 )
-                const interaction = interactionModes.find(
-                  (item) => item.id === shortcut.interactionModeId,
-                )
-                const source = sources.find(
-                  (item) => item.id === shortcut.sourceId,
+                const interactionMode = interactionModes.find(
+                  (item) => item.id === interaction.interactionModeId,
                 )
                 const shortcutCategories = categories.filter((category) =>
-                  shortcut.categoryIds.includes(category.id),
+                  action.categoryIds.includes(category.id),
+                )
+                const interactionSources = interaction.sources.flatMap(
+                  (reference) => {
+                    const source = sources.find(
+                      (item) => item.id === reference.sourceId,
+                    )
+                    return source ? [{ reference, source }] : []
+                  },
                 )
 
                 return (
-                  <li key={shortcut.id}>
+                  <li key={interaction.id}>
                     <article className="result-card">
                       <p className="result-context">
                         {application?.shortName}
                         <span aria-hidden="true"> · </span>
                         {platform?.name}
                         <span aria-hidden="true"> · </span>
-                        {interaction?.name}
+                        {interactionMode?.name}
                       </p>
                       <div className="result-main">
                         <div>
-                          <h3>{shortcut.title}</h3>
+                          <h3>{actionText(action, 'titles')}</h3>
                           <p className="result-description">
-                            {shortcut.description}
+                            {actionText(action, 'descriptions')}
                           </p>
-                          {shortcut.notes && (
-                            <p className="result-note">{shortcut.notes}</p>
+                          {interaction.notes && (
+                            <p className="result-note">{interaction.notes}</p>
                           )}
                         </div>
-                        <div className="key-sequence" aria-label="Atalho">
-                          {shortcut.keys?.map((chord, chordIndex) => (
-                            <span
-                              className="key-chord"
-                              key={`${shortcut.id}-chord-${chordIndex}`}
-                            >
-                              {chord.map((key) => (
-                                <kbd key={`${shortcut.id}-${chordIndex}-${key}`}>{formatKey(key, shortcut.platformId)}</kbd>
-                              ))}
-                              {chordIndex < (shortcut.keys?.length ?? 0) - 1 && (
-                                <span className="chord-separator">
-                                  <span aria-hidden="true">→</span>
-                                  <span className="sr-only">depois</span>
-                                </span>
-                              )}
-                            </span>
-                          ))}
-                        </div>
+                        {(interaction.keys?.length ||
+                          interaction.command ||
+                          interaction.gesture) && (
+                          <div className="key-sequence" aria-label="Interação">
+                            {interaction.keys?.map((chord, chordIndex) => (
+                              <span
+                                className="key-chord"
+                                key={`${interaction.id}-chord-${chordIndex}`}
+                              >
+                                {chord.map((key) => (
+                                  <kbd key={`${interaction.id}-${chordIndex}-${key}`}>{formatKey(key, interaction.platformId)}</kbd>
+                                ))}
+                                {chordIndex < (interaction.keys?.length ?? 0) - 1 && (
+                                  <span className="chord-separator">
+                                    <span aria-hidden="true">→</span>
+                                    <span className="sr-only">depois</span>
+                                  </span>
+                                )}
+                              </span>
+                            ))}
+                            {!interaction.keys?.length && (
+                              <span className="key-chord">
+                                {interaction.command ?? interaction.gesture}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
                       <div className="result-meta">
                         <div className="result-tags">
@@ -611,24 +655,25 @@ export default function DiscoveryApp() {
                               {category.name}
                             </span>
                           ))}
-                          {shortcut.accessibility && (
+                          {interaction.accessibility && (
                             <span className="meta-tag accessibility-tag">
                               Relevante para acessibilidade
                             </span>
                           )}
                         </div>
                         <div className="result-actions">
-                          {source && (
+                          {interactionSources.map(({ reference, source }) => (
                             <a
+                              key={`${interaction.id}-${source.id}`}
                               className="source-link"
-                              href={shortcut.sourceUrl ?? source.url}
+                              href={reference.url ?? source.url}
                               target="_blank"
                               rel="noreferrer"
                             >
                               <span className="status-binoculos" aria-hidden="true" />
-                              {shortcut.verification.status === 'official'
+                              {interaction.verification.status === 'official'
                                 ? 'Fonte oficial'
-                                : shortcut.verification.status === 'community'
+                                : interaction.verification.status === 'community'
                                   ? 'Verificado pela comunidade'
                                   : 'Contribuição pendente'}
                               <span className="sr-only">
@@ -636,14 +681,20 @@ export default function DiscoveryApp() {
                                 (abre em nova aba)
                               </span>
                             </a>
+                          ))}
+                          {(interaction.keys?.length ||
+                            interaction.command ||
+                            interaction.gesture) && (
+                            <button
+                              type="button"
+                              className="copy-button"
+                              onClick={() => void copyInteraction(interaction)}
+                            >
+                              {interaction.keys?.length
+                                ? 'Copiar atalho'
+                                : 'Copiar interação'}
+                            </button>
                           )}
-                          <button
-                            type="button"
-                            className="copy-button"
-                            onClick={() => void copyShortcut(shortcut)}
-                          >
-                            Copiar atalho
-                          </button>
                         </div>
                       </div>
                     </article>

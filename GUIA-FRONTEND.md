@@ -44,7 +44,8 @@ frontend/
 │   └── globals.css              # Tokens e estilos da interface
 ├── components/
 │   ├── discovery-app.tsx        # Busca, filtros, catálogo e resultados
-│   └── app-icon-marquee.tsx     # Faixa decorativa animada
+│   ├── app-icon-marquee.tsx     # Faixa decorativa animada
+│   └── lighthouse-mark.tsx      # Corpo e feixe SVG do farol
 ├── data/
 │   ├── applications.json        # Aplicativos e caminhos dos ícones
 │   ├── platforms.json           # Sistemas/plataformas
@@ -52,17 +53,22 @@ frontend/
 │   ├── interaction-modes.json   # Formas de interação
 │   ├── accessibility-features.json
 │   ├── sources.json             # Fontes consultadas
-│   ├── shortcuts.json           # Registros de atalhos
+│   ├── actions.json             # Ações e conteúdo localizado
+│   ├── interactions.json        # Interações no novo modelo
+│   ├── shortcuts.json           # Registros legados durante a migração
+│   ├── legacy-shortcut-action-map.json
 │   └── search-index.json        # Índice gerado; não editar
 ├── lib/
 │   ├── schema.ts                # Tipos TypeScript e schemas Zod
 │   ├── catalog.ts               # Carrega e valida os JSONs no app
+│   ├── migrate-legacy-shortcuts.ts # Adapta Shortcut legado para Interaction
 │   ├── search.ts                # Índice MiniSearch e funções de busca
 │   └── search.test.ts           # Testes unitários da busca
 ├── scripts/
 │   ├── validate-data.ts         # Schema, IDs e referências entre registros
 │   └── build-index.ts           # Gera data/search-index.json
-└── public/app-icons/            # SVGs servidos localmente
+├── public/app-icons/            # Ícones dos aplicativos
+└── public/img/                  # Imagens locais da interface
 ```
 
 Na raiz, `package.json` define o workspace e encaminha os comandos para
@@ -90,13 +96,15 @@ rodapé. Os links do cabeçalho apontam para as seções `#explorar`, `#sobre` e
 
 ### Texto livre e índice
 
-`frontend/lib/search.ts` monta os documentos de busca a partir dos atalhos. O
-índice inclui título, descrição, notas, teclas e nomes/aliases de categorias.
+`frontend/lib/search.ts` monta os documentos a partir de `Action` e
+`Interaction`. O índice inclui título, descrição e aliases localizados da ação,
+notas e payload da interação, além de nomes/aliases das categorias.
 Os termos são normalizados sem acentos e em minúsculas; MiniSearch usa busca
 por prefixo e tolerância aproximada (`fuzzy: 0.2`).
 
-O índice serializado é criado no build a partir de `shortcuts.json` e
-`categories.json`. O componente carrega o índice e consulta os atalhos em
+O índice serializado é criado no build a partir das ações, das interações
+registradas em `interactions.json` e das interações adaptadas dos dados
+legados. O componente carrega o índice e consulta os pares ação/interação em
 memória. Uma consulta vazia retorna todos os registros antes da aplicação dos
 filtros. A busca textual não inclui automaticamente aliases de aplicativos ou
 plataformas: esses aliases servem para sugerir filtros.
@@ -192,26 +200,50 @@ catálogo funcional.
 Os SVGs são locais, em `frontend/public/app-icons/`. O caminho de cada ícone é
 o campo `icon` do aplicativo, no formato `/app-icons/nome.svg`.
 
+## Farol do wordmark
+
+`frontend/components/lighthouse-mark.tsx` compõe em SVG a torre, a base, a
+lanterna, a lente, o brilho e o feixe. O feixe usa duas camadas para simular
+profundidade e gira apenas no eixo Y, com perspectiva; a estrutura permanece
+estática. A animação começa no hover do ícone e retorna suavemente ao sair. A
+velocidade é ajustável pela variável CSS `--lighthouse-speed`. Com
+`prefers-reduced-motion: reduce`, o feixe fica estático durante o hover.
+
 ## Dados: como adicionar ou alterar conteúdo
 
 Os schemas e tipos reais estão em `frontend/lib/schema.ts`. Todos os registros
-usam IDs estáveis em minúsculas, com hífens. Os arquivos relacionados usam
-esses IDs como referências:
+usam IDs estáveis em minúsculas, com hífens. `Action` guarda títulos,
+descrições e aliases em mapas por idioma, além das categorias. `Interaction`
+refere uma ação, aplicativo, plataforma, modo e uma ou mais fontes; teclas são
+opcionais para permitir gestos e comandos. Os arquivos relacionados usam IDs
+como referências:
+
+O `Interaction.id` é único e estável: interações migradas mantêm o ID do
+`Shortcut` de origem; interações nativas recebem um ID uma única vez, que não
+deve ser recalculado a partir do título, da ação ou do contexto.
 
 - `applications.json`: `id`, `name`, `shortName`, `aliases`, `description`,
   `icon`, `platforms` e, opcionalmente, `website`;
 - `platforms.json`, `categories.json`, `interaction-modes.json` e
   `accessibility-features.json`: `id`, `name` e aliases;
 - `sources.json`: `id`, `name`, URL e se a fonte é oficial;
-- `shortcuts.json`: IDs de aplicativo, plataforma, interação, categorias e
-  fonte; título, descrição, tipo, teclas/comando, notas, acessibilidade e
-  verificação.
+- `actions.json`: ID estável, `titles`, `descriptions` e `aliases` indexados
+  por locale, além de `categoryIds`;
+- `interactions.json`: interações nativas com `actionId`, contexto,
+  modalidade/payload e uma lista `sources`;
+- `shortcuts.json`: formato legado mantido para compatibilidade;
+- `legacy-shortcut-action-map.json`: associação explícita de cada ID legado a
+  uma ação. `catalog.ts` e `migrate-legacy-shortcuts.ts` projetam temporariamente
+  esses registros como interações sem duplicar os dados de origem. Novos
+  registros usam `interactions.json`.
 
-Um atalho tem `verification.status` igual a `official`, `community` ou
-`pending`. O status `official` exige uma fonte marcada como oficial e uma data
-`lastVerified` válida. O validador também rejeita IDs duplicados, referências
-inexistentes, plataformas incompatíveis com o aplicativo, atalhos de teclado
-sem `keys` e ícones SVG que não existem em `public/`.
+Uma interação tem `verification.status` igual a `official`, `community` ou
+`pending` e uma lista `sources`, com `sourceId` e URL opcional por fonte.
+Interações `keys` exigem `keys`; outros tipos podem omitir esse campo. O status
+`official` exige pelo menos uma fonte oficial e `lastVerified` válida. O
+validador rejeita IDs duplicados, referências inexistentes, mapeamentos
+legados ausentes, conteúdo migrado divergente e plataformas incompatíveis com
+o aplicativo.
 
 ### Exemplo: adicionar um aplicativo com atalhos
 
@@ -222,9 +254,11 @@ sem `keys` e ícones SVG que não existem em `public/`.
 3. Confira se as plataformas, categorias, modos de interação e recursos
    usados já existem nos respectivos JSONs; se não, crie esses registros
    primeiro.
-4. Adicione os atalhos em `shortcuts.json`, usando IDs únicos e referências
-   corretas. Cada combinação de plataforma deve ser um registro apropriado,
-   não uma combinação ambígua como “Ctrl/Cmd”.
+4. Adicione uma `Action` em `actions.json`, com textos e aliases por idioma,
+   e suas interações em `interactions.json`. Durante a migração atual, os
+   registros legados continuam em `shortcuts.json` com a associação em
+   `legacy-shortcut-action-map.json`. Cada plataforma/modalidade é uma
+   interação própria, não uma combinação ambígua como “Ctrl/Cmd”.
 5. Rode `npm run validate:data` e `npm test`. `npm run build` também valida
    tudo e atualiza o índice antes de exportar.
 
@@ -233,10 +267,10 @@ entra nas sugestões nem no catálogo selecionável. Novas categorias, modos e
 recursos de acessibilidade passam a aparecer como sugestões a partir dos seus
 dados; não crie listas duplicadas em `discovery-app.tsx`.
 
-O schema aceita tipos `keys`, `gesture`, `command` e `voice`, mas a interface
-atual apresenta combinações do campo `keys`. Para publicar outros tipos de
-interação, amplie primeiro a renderização e a cópia em
-`discovery-app.tsx`.
+A interface apresenta teclas, comandos ou gestos textuais, e permite fontes
+múltiplas por interação. `Shortcut` e `shortcuts.json` permanecem disponíveis
+como compatibilidade; removê-los exige migrar os registros legados restantes
+e consumidores que ainda dependam deles.
 
 ## Aparência, conteúdo e responsividade
 

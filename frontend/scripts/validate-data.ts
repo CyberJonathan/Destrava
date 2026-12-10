@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { migrateLegacyShortcuts } from '../lib/migrate-legacy-shortcuts'
 import { dataSchemas } from '../lib/schema'
 
 function readData(name: string): unknown {
@@ -19,8 +20,26 @@ const records = {
     .array()
     .parse(readData('accessibility-features')),
   sources: dataSchemas.sources.array().parse(readData('sources')),
+  actions: dataSchemas.actions.array().parse(readData('actions')),
   shortcuts: dataSchemas.shortcuts.array().parse(readData('shortcuts')),
+  legacyShortcutActionMap: dataSchemas.legacyShortcutActionMap
+    .array()
+    .parse(readData('legacy-shortcut-action-map')),
 }
+const migratedInteractions = dataSchemas.interactions
+  .array()
+  .parse(
+    migrateLegacyShortcuts(
+      records.shortcuts,
+      records.legacyShortcutActionMap,
+    ),
+  )
+const interactions = dataSchemas.interactions
+  .array()
+  .parse([
+    ...migratedInteractions,
+    ...dataSchemas.interactions.array().parse(readData('interactions')),
+  ])
 
 function ids(items: readonly { id: string }[], label: string): Set<string> {
   const values = items.map((item) => item.id)
@@ -39,7 +58,55 @@ const accessibilityFeatures = ids(
   'accessibility-features',
 )
 const sources = ids(records.sources, 'sources')
-ids(records.shortcuts, 'shortcuts')
+const actions = ids(records.actions, 'actions')
+const shortcuts = ids(records.shortcuts, 'shortcuts')
+const mappedShortcutIds = ids(
+  records.legacyShortcutActionMap.map(({ shortcutId }) => ({
+    id: shortcutId,
+  })),
+  'legacy-shortcut-action-map',
+)
+ids(interactions, 'interactions')
+
+if (mappedShortcutIds.size !== shortcuts.size) {
+  throw new Error(
+    'Cada atalho legado deve ter exatamente uma Action associada.',
+  )
+}
+for (const shortcutId of mappedShortcutIds) {
+  if (!shortcuts.has(shortcutId)) {
+    throw new Error(
+      `Mapeamento legado referencia atalho inexistente: ${shortcutId}.`,
+    )
+  }
+}
+for (const mapping of records.legacyShortcutActionMap) {
+  const action = records.actions.find((item) => item.id === mapping.actionId)
+  if (!action) {
+    throw new Error(
+      `Atalho legado ${mapping.shortcutId} referencia Action inexistente.`,
+    )
+  }
+  const shortcut = records.shortcuts.find(
+    (item) => item.id === mapping.shortcutId,
+  )
+  if (
+    shortcut &&
+    (shortcut.title !== action.titles['pt-BR'] ||
+      shortcut.description !== action.descriptions['pt-BR'] ||
+      shortcut.categoryIds.length !== action.categoryIds.length ||
+      shortcut.categoryIds.some((id) => !action.categoryIds.includes(id)))
+  ) {
+    throw new Error(
+      `Action ${action.id} não preserva título, descrição e categorias do atalho legado ${mapping.shortcutId}.`,
+    )
+  }
+}
+for (const action of records.actions) {
+  if (action.categoryIds.some((id) => !categories.has(id))) {
+    throw new Error(`Action ${action.id} referencia categoria inexistente.`)
+  }
+}
 
 for (const application of records.applications) {
   const iconPath = resolve(
@@ -109,6 +176,62 @@ for (const shortcut of records.shortcuts) {
   }
 }
 
+for (const interaction of interactions) {
+  if (!actions.has(interaction.actionId)) {
+    throw new Error(`Interação ${interaction.id} referencia Action inexistente.`)
+  }
+  if (!applications.has(interaction.applicationId)) {
+    throw new Error(
+      `Interação ${interaction.id} referencia aplicativo inexistente.`,
+    )
+  }
+  if (!platforms.has(interaction.platformId)) {
+    throw new Error(
+      `Interação ${interaction.id} referencia plataforma inexistente.`,
+    )
+  }
+  if (
+    !records.applications
+      .find((application) => application.id === interaction.applicationId)
+      ?.platforms.includes(interaction.platformId)
+  ) {
+    throw new Error(
+      `Interação ${interaction.id} usa uma plataforma não listada no aplicativo.`,
+    )
+  }
+  if (!interactionModes.has(interaction.interactionModeId)) {
+    throw new Error(
+      `Interação ${interaction.id} referencia modo inexistente.`,
+    )
+  }
+  if (interaction.sources.some(({ sourceId }) => !sources.has(sourceId))) {
+    throw new Error(
+      `Interação ${interaction.id} referencia fonte inexistente.`,
+    )
+  }
+  if (
+    interaction.accessibilityFeatureIds?.some(
+      (id) => !accessibilityFeatures.has(id),
+    )
+  ) {
+    throw new Error(
+      `Interação ${interaction.id} referencia recurso de acessibilidade inexistente.`,
+    )
+  }
+  if (
+    interaction.verification.status === 'official' &&
+    (!interaction.sources.some(
+      ({ sourceId }) =>
+        records.sources.find((source) => source.id === sourceId)?.official,
+    ) ||
+      !interaction.verification.lastVerified)
+  ) {
+    throw new Error(
+      `Interação ${interaction.id} não pode ser oficial sem fonte oficial e data de verificação.`,
+    )
+  }
+}
+
 console.info(
-  `Dados válidos: ${records.shortcuts.length} atalhos, ${records.applications.length} aplicativo(s), ${records.platforms.length} plataformas.`,
+  `Dados válidos: ${records.actions.length} Actions, ${interactions.length} Interactions (compatíveis com ${records.shortcuts.length} atalhos legados), ${records.applications.length} aplicativo(s), ${records.platforms.length} plataformas.`,
 )

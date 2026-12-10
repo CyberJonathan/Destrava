@@ -482,7 +482,9 @@ Aplicativos, plataformas, categorias, formas de interação e recursos de acessi
 |---|---|---|
 | `Application` | Software ou serviço (VS Code, Chrome, NVDA). | 🟢 |
 | `Platform` | Sistema operacional ou ambiente (Windows, macOS, Web). | 🟢 |
-| `Shortcut` | Combinação de teclas, gesto ou comando que executa uma ação em um contexto. | 🟢 |
+| `Action` | Intenção independente da modalidade, com textos e aliases por idioma. | 🟢 |
+| `Interaction` | Forma contextual de realizar uma ação em aplicativo/plataforma; pode ter teclas, comando, gesto e múltiplas fontes. | 🟢 |
+| `Shortcut` | Modelo legado mantido temporariamente para compatibilidade durante a migração. | 🟡 |
 | `Category` | Tipo de ação (Navegação, Edição, Pesquisa). | 🟢 |
 | `InteractionMode` | Forma de interação (Teclado, Toque, Leitor de tela, Voz). | 🟢 |
 | `Source` | Origem da informação (documentação, URL). | 🟢 |
@@ -492,12 +494,48 @@ Aplicativos, plataformas, categorias, formas de interação e recursos de acessi
 | `Version` | Versão de software/sistema à qual o item se aplica. | 🟡 |
 | `Contributor` | Pessoa que contribuiu ou verificou um item. | 🟡 |
 
-### Schema proposto (TypeScript, referência para o protótipo)
+### Schemas (TypeScript e Zod)
+
+O protótipo define `Action` e `Interaction` em `frontend/lib/schema.ts`.
+Títulos, descrições e aliases são mapas indexados por locale, por exemplo
+`pt-BR` e `en`. As referências de categoria pertencem à ação; aplicativo,
+plataforma, modo, payload, verificação e fontes pertencem à interação. O campo
+de teclas é opcional para interações não baseadas em teclado.
 
 ```ts
 type VerificationStatus = "official" | "community" | "pending";
 
 type ShortcutKind = "keys" | "gesture" | "command" | "voice";
+type Locale = string; // BCP 47, por exemplo "pt-BR" ou "en"
+
+interface Action {
+  id: string;
+  titles: Record<Locale, string>;
+  descriptions: Record<Locale, string>;
+  aliases: Record<Locale, string[]>;
+  categoryIds: string[];
+}
+
+interface Interaction {
+  id: string; // único e imutável; não derivar de título ou contexto
+  actionId: string;
+  applicationId: string;
+  platformId: string;
+  interactionModeId: string;
+  kind: ShortcutKind;
+  keys?: string[][];
+  command?: string;
+  gesture?: string;
+  accessibility: boolean;
+  accessibilityFeatureIds?: string[];
+  notes?: string;
+  version?: string;
+  sources: Array<{ sourceId: string; url?: string }>;
+  verification: {
+    status: VerificationStatus;
+    lastVerified: string | null;
+  };
+}
 
 interface Application {
   id: string;            // slug estável, ex.: "vscode"
@@ -556,6 +594,15 @@ interface Shortcut {
   };
 }
 ```
+
+Os 33 registros antigos ainda ficam em `frontend/data/shortcuts.json`.
+`legacy-shortcut-action-map.json` associa cada ID legado a uma ação, e
+`migrate-legacy-shortcuts.ts` projeta esses registros como interações para
+busca e interface. Interações nativas e novas ficam em
+`frontend/data/interactions.json`. Essa ponte evita duplicar os dados e pode
+ser removida somente após migrar os registros e consumidores legados.
+Os IDs das interações migradas preservam os IDs originais de `Shortcut`;
+novos IDs devem ser atribuídos uma vez e não podem depender de campos editáveis.
 
 Convenções:
 

@@ -47,6 +47,97 @@ export const sourceSchema = z.object({
   official: z.boolean(),
 })
 
+const localizedText = z.record(
+  z.string().regex(/^[a-z]{2}(?:-[A-Z]{2})?$/),
+  z.string().min(1),
+)
+
+const localizedAliases = z.record(
+  z.string().regex(/^[a-z]{2}(?:-[A-Z]{2})?$/),
+  aliases,
+)
+
+export const actionSchema = z
+  .object({
+    id,
+    titles: localizedText,
+    descriptions: localizedText,
+    aliases: localizedAliases,
+    categoryIds: z.array(id).min(1),
+  })
+  .superRefine((action, context) => {
+    const locales = Object.keys(action.titles)
+    const descriptionLocales = Object.keys(action.descriptions)
+    const aliasLocales = Object.keys(action.aliases)
+    if (
+      locales.length === 0 ||
+      locales.length !== descriptionLocales.length ||
+      locales.length !== aliasLocales.length ||
+      locales.some(
+        (locale) =>
+          !descriptionLocales.includes(locale) || !aliasLocales.includes(locale),
+      )
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Títulos, descrições e aliases devem usar os mesmos idiomas.',
+      })
+    }
+  })
+
+const verificationSchema = z.object({
+  status: z.enum(['official', 'community', 'pending']),
+  lastVerified: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine(
+      (value) =>
+        !Number.isNaN(Date.parse(value)) &&
+        new Date(value).toISOString().slice(0, 10) === value,
+    )
+    .nullable(),
+})
+
+export const interactionSchema = z
+  .object({
+    id,
+    actionId: id,
+    applicationId: id,
+    platformId: id,
+    interactionModeId: id,
+    kind: z.enum(['keys', 'gesture', 'command', 'voice']),
+    keys: z.array(z.array(z.string().min(1)).min(1)).min(1).optional(),
+    command: z.string().min(1).optional(),
+    gesture: z.string().min(1).optional(),
+    accessibility: z.boolean(),
+    accessibilityFeatureIds: z.array(id).optional(),
+    notes: z.string().optional(),
+    version: z.string().optional(),
+    sources: z
+      .array(
+        z.object({
+          sourceId: id,
+          url: z.string().url().optional(),
+        }),
+      )
+      .min(1),
+    verification: verificationSchema,
+  })
+  .superRefine((interaction, context) => {
+    if (interaction.kind === 'keys' && !interaction.keys?.length) {
+      context.addIssue({
+        code: 'custom',
+        path: ['keys'],
+        message: 'Interações do tipo keys precisam informar as teclas.',
+      })
+    }
+  })
+
+export const legacyShortcutActionMapSchema = z.object({
+  shortcutId: id,
+  actionId: id,
+})
+
 export const shortcutSchema = z.object({
   id,
   applicationId: id,
@@ -84,6 +175,11 @@ export type Category = z.infer<typeof categorySchema>
 export type InteractionMode = z.infer<typeof interactionModeSchema>
 export type AccessibilityFeature = z.infer<typeof accessibilityFeatureSchema>
 export type Source = z.infer<typeof sourceSchema>
+export type Action = z.infer<typeof actionSchema>
+export type Interaction = z.infer<typeof interactionSchema>
+export type LegacyShortcutActionMap = z.infer<
+  typeof legacyShortcutActionMapSchema
+>
 export type Shortcut = z.infer<typeof shortcutSchema>
 
 export const dataSchemas = {
@@ -93,5 +189,8 @@ export const dataSchemas = {
   interactionModes: interactionModeSchema,
   accessibilityFeatures: accessibilityFeatureSchema,
   sources: sourceSchema,
+  actions: actionSchema,
+  interactions: interactionSchema,
+  legacyShortcutActionMap: legacyShortcutActionMapSchema,
   shortcuts: shortcutSchema,
 } as const

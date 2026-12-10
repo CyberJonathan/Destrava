@@ -1,8 +1,25 @@
 import MiniSearch, { type Options } from 'minisearch'
-import type { Category, Shortcut } from './schema'
+import type {
+  Action,
+  Category,
+  Interaction,
+  Shortcut,
+} from './schema'
 
 export type SearchableShortcut = Shortcut & {
   searchableText: string
+}
+
+type SearchableInteraction = {
+  id: string
+  title: string
+  description: string
+  searchableText: string
+}
+
+export type InteractionSearchResult = {
+  interaction: Interaction
+  action: Action
 }
 
 function searchableShortcuts(
@@ -39,6 +56,109 @@ const searchOptions: Options<SearchableShortcut> = {
       .normalize('NFD')
       .replace(/\p{Diacritic}/gu, '')
       .toLocaleLowerCase('pt-BR'),
+}
+
+const interactionSearchOptions: Options<SearchableInteraction> = {
+  fields: ['title', 'description', 'searchableText'],
+  storeFields: ['id'],
+  searchOptions: { prefix: true, fuzzy: 0.2 },
+  processTerm: searchOptions.processTerm,
+}
+
+function localizedValue(
+  values: Record<string, string>,
+  locale: string,
+): string {
+  return values[locale] ?? values[Object.keys(values)[0]] ?? ''
+}
+
+function searchableInteractions(
+  interactions: Interaction[],
+  actions: Action[],
+  categories: Category[],
+  locale: string,
+): SearchableInteraction[] {
+  const actionById = new Map(actions.map((action) => [action.id, action]))
+  const categoryNames = new Map(
+    categories.map((category) => [
+      category.id,
+      `${category.name} ${category.aliases.join(' ')}`,
+    ]),
+  )
+
+  return interactions.map((interaction) => {
+    const action = actionById.get(interaction.actionId)
+    if (!action) {
+      throw new Error(
+        `Interação ${interaction.id} referencia Action inexistente: ${interaction.actionId}.`,
+      )
+    }
+
+    return {
+      id: interaction.id,
+      title: localizedValue(action.titles, locale),
+      description: localizedValue(action.descriptions, locale),
+      searchableText: [
+        ...(action.aliases[locale] ??
+          action.aliases[Object.keys(action.aliases)[0]] ??
+          []),
+        interaction.keys?.flat().join(' '),
+        interaction.command,
+        interaction.gesture,
+        interaction.notes,
+        ...action.categoryIds.map((id) => categoryNames.get(id)),
+      ]
+        .filter(Boolean)
+        .join(' '),
+    }
+  })
+}
+
+export function createInteractionMiniSearchIndex(
+  interactions: Interaction[],
+  actions: Action[],
+  categories: Category[],
+  locale = 'pt-BR',
+): MiniSearch<SearchableInteraction> {
+  const index = new MiniSearch<SearchableInteraction>(
+    interactionSearchOptions,
+  )
+  index.addAll(
+    searchableInteractions(interactions, actions, categories, locale),
+  )
+  return index
+}
+
+export function createInteractionSearchFromIndex(
+  interactions: Interaction[],
+  actions: Action[],
+  serializedIndex: string,
+): (query: string) => InteractionSearchResult[] {
+  const index = MiniSearch.loadJSON<SearchableInteraction>(
+    serializedIndex,
+    interactionSearchOptions,
+  )
+  const actionById = new Map(actions.map((action) => [action.id, action]))
+  const interactionById = new Map(
+    interactions.map((interaction) => [interaction.id, interaction]),
+  )
+  const results = (interaction: Interaction): InteractionSearchResult => {
+    const action = actionById.get(interaction.actionId)
+    if (!action) {
+      throw new Error(
+        `Interação ${interaction.id} referencia Action inexistente: ${interaction.actionId}.`,
+      )
+    }
+    return { interaction, action }
+  }
+
+  return (query) => {
+    if (!query.trim()) return interactions.map(results)
+    return index.search(query).flatMap((result) => {
+      const interaction = interactionById.get(String(result.id))
+      return interaction ? [results(interaction)] : []
+    })
+  }
 }
 
 export function createMiniSearchIndex(
