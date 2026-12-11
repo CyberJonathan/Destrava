@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -191,6 +192,10 @@ export default function DiscoveryApp() {
   const [activeSuggestion, setActiveSuggestion] = useState(0)
   const [copyMessage, setCopyMessage] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
+  const searchBoxRef = useRef<HTMLDivElement>(null)
+  const suggestionsListRef = useRef<HTMLUListElement>(null)
+  const [suggestionsAbove, setSuggestionsAbove] = useState(false)
+  const [suggestionsMaxHeight, setSuggestionsMaxHeight] = useState<number>()
   const filterListRef = useRef<HTMLUListElement>(null)
   const focusAfterFilterChangeRef = useRef<string | null>(null)
   const detectedPlatformId = useSyncExternalStore(
@@ -268,6 +273,80 @@ export default function DiscoveryApp() {
       )
       .slice(0, 6)
   }, [activeBlocks, query])
+
+  useLayoutEffect(() => {
+    if (availableSuggestions.length === 0) return
+
+    const updateSuggestionsPosition = () => {
+      const searchBox = searchBoxRef.current
+      const list = suggestionsListRef.current
+      if (!searchBox || !list) return
+
+      const rootFontSize = Number.parseFloat(
+        window.getComputedStyle(document.documentElement).fontSize,
+      )
+      const maxHeight = 19 * rootFontSize
+      const gap = 0.55 * rootFontSize
+      const searchBoxRect = searchBox.getBoundingClientRect()
+      const viewport = window.visualViewport
+      const viewportTop = viewport?.offsetTop ?? 0
+      const viewportBottom =
+        viewportTop + (viewport?.height ?? window.innerHeight)
+      const spaceBelow = viewportBottom - searchBoxRect.bottom - gap
+      const spaceAbove = searchBoxRect.top - viewportTop - gap
+      const desiredHeight = Math.min(list.scrollHeight, maxHeight)
+      const openAbove =
+        spaceBelow < desiredHeight && spaceAbove > spaceBelow
+      const availableHeight = Math.max(
+        0,
+        Math.min(maxHeight, openAbove ? spaceAbove : spaceBelow),
+      )
+
+      setSuggestionsAbove(openAbove)
+      setSuggestionsMaxHeight(availableHeight)
+    }
+
+    updateSuggestionsPosition()
+    window.addEventListener('resize', updateSuggestionsPosition)
+    window.addEventListener('scroll', updateSuggestionsPosition, true)
+    window.visualViewport?.addEventListener(
+      'resize',
+      updateSuggestionsPosition,
+    )
+    window.visualViewport?.addEventListener(
+      'scroll',
+      updateSuggestionsPosition,
+    )
+
+    return () => {
+      window.removeEventListener('resize', updateSuggestionsPosition)
+      window.removeEventListener('scroll', updateSuggestionsPosition, true)
+      window.visualViewport?.removeEventListener(
+        'resize',
+        updateSuggestionsPosition,
+      )
+      window.visualViewport?.removeEventListener(
+        'scroll',
+        updateSuggestionsPosition,
+      )
+    }
+  }, [availableSuggestions])
+
+  useLayoutEffect(() => {
+    const list = suggestionsListRef.current
+    const activeOption = list?.querySelector<HTMLElement>(
+      '[aria-selected="true"]',
+    )
+    if (!list || !activeOption) return
+
+    const listRect = list.getBoundingClientRect()
+    const optionRect = activeOption.getBoundingClientRect()
+    if (optionRect.top < listRect.top) {
+      list.scrollTop -= listRect.top - optionRect.top
+    } else if (optionRect.bottom > listRect.bottom) {
+      list.scrollTop += optionRect.bottom - listRect.bottom
+    }
+  }, [activeSuggestion, availableSuggestions])
 
   const results = useMemo(() => {
     return searchCatalog(query).filter(({ interaction, action }) =>
@@ -430,7 +509,7 @@ export default function DiscoveryApp() {
             aria-label="Pesquisa de atalhos e filtros aplicados"
           >
             <div className="search-stack">
-              <div className="search-box">
+              <div ref={searchBoxRef} className="search-box">
                 <span className="search-icon" aria-hidden="true" />
                 <input
                   ref={searchRef}
@@ -473,6 +552,43 @@ export default function DiscoveryApp() {
                   >
                     ×
                   </button>
+                )}
+                {availableSuggestions.length > 0 && (
+                  <ul
+                    ref={suggestionsListRef}
+                    id="search-suggestions"
+                    className={`suggestion-list${
+                      suggestionsAbove ? ' is-above' : ''
+                    }`}
+                    role="listbox"
+                    aria-label="Sugestões de filtro"
+                    style={{ maxHeight: suggestionsMaxHeight }}
+                  >
+                    {availableSuggestions.map((suggestion, index) => (
+                      <li
+                        key={`${suggestion.type}-${suggestion.id}`}
+                        role="presentation"
+                      >
+                        <button
+                          id={`suggestion-${suggestion.type}-${suggestion.id}`}
+                          type="button"
+                          role="option"
+                          tabIndex={-1}
+                          aria-selected={index === activeSuggestion}
+                          className={
+                            index === activeSuggestion ? 'is-active' : undefined
+                          }
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => addBlock(suggestion)}
+                        >
+                          <span>{suggestion.label}</span>
+                          <span className="suggestion-type">
+                            {typeLabels[suggestion.type]}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </div>
               {activeBlocks.length > 0 && (
@@ -518,39 +634,6 @@ export default function DiscoveryApp() {
                     ))}
                   </ul>
                 </section>
-              )}
-              {availableSuggestions.length > 0 && (
-                <ul
-                  id="search-suggestions"
-                  className="suggestion-list"
-                  role="listbox"
-                  aria-label="Sugestões de filtro"
-                >
-                  {availableSuggestions.map((suggestion, index) => (
-                    <li
-                      key={`${suggestion.type}-${suggestion.id}`}
-                      role="presentation"
-                    >
-                      <button
-                        id={`suggestion-${suggestion.type}-${suggestion.id}`}
-                        type="button"
-                        role="option"
-                        tabIndex={-1}
-                        aria-selected={index === activeSuggestion}
-                        className={
-                          index === activeSuggestion ? 'is-active' : undefined
-                        }
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => addBlock(suggestion)}
-                      >
-                        <span>{suggestion.label}</span>
-                        <span className="suggestion-type">
-                          {typeLabels[suggestion.type]}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
               )}
             </div>
             <p className="search-help" id="search-help">

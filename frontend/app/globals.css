@@ -722,6 +722,7 @@ h1 span {
   left: 0;
   max-height: 19rem;
   overflow: auto;
+  overscroll-behavior: contain;
   margin: 0;
   padding: 0.35rem;
   border: 1px solid var(--color-border);
@@ -729,6 +730,11 @@ h1 span {
   background: #171918;
   box-shadow: 0 16px 40px rgb(0 0 0 / 45%);
   list-style: none;
+}
+
+.suggestion-list.is-above {
+  top: auto;
+  bottom: calc(100% + 0.55rem);
 }
 
 .suggestion-list button {
