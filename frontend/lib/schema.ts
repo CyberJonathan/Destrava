@@ -43,16 +43,34 @@ export const accessibilityFeatureSchema = z.object({
 export const sourceSchema = z.object({
   id,
   name: z.string().min(1),
+  type: z
+    .enum([
+      'official',
+      'documentation',
+      'community',
+      'article',
+      'video',
+      'other',
+    ])
+    .optional(),
   url: z.string().url(),
-  official: z.boolean(),
+  official: z.boolean().optional(),
+}).superRefine((source, context) => {
+  if (!source.type && source.official === undefined) {
+    context.addIssue({
+      code: 'custom',
+      path: ['type'],
+      message: 'A fonte precisa informar seu tipo.',
+    })
+  }
 })
 
-const localizedText = z.record(
+export const localizedTextSchema = z.record(
   z.string().regex(/^[a-z]{2}(?:-[A-Z]{2})?$/),
   z.string().min(1),
 )
 
-const localizedAliases = z.record(
+const localizedAliasesSchema = z.record(
   z.string().regex(/^[a-z]{2}(?:-[A-Z]{2})?$/),
   aliases,
 )
@@ -60,9 +78,9 @@ const localizedAliases = z.record(
 export const actionSchema = z
   .object({
     id,
-    titles: localizedText,
-    descriptions: localizedText,
-    aliases: localizedAliases,
+    titles: localizedTextSchema,
+    descriptions: localizedTextSchema,
+    aliases: localizedAliasesSchema,
     categoryIds: z.array(id).min(1),
   })
   .superRefine((action, context) => {
@@ -85,8 +103,7 @@ export const actionSchema = z
     }
   })
 
-const verificationSchema = z.object({
-  status: z.enum(['official', 'community', 'pending']),
+const verificationFieldsSchema = z.object({
   lastVerified: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -96,6 +113,29 @@ const verificationSchema = z.object({
         new Date(value).toISOString().slice(0, 10) === value,
     )
     .nullable(),
+  version: z.string().min(1).optional(),
+  verifiedBy: z.string().min(1).optional(),
+  notes: z.string().min(1).optional(),
+})
+
+export const verificationSchema = verificationFieldsSchema.extend({
+  id: id.optional(),
+  status: z.enum(['official', 'community', 'pending']),
+})
+
+export const verificationRecordSchema = verificationFieldsSchema.extend({
+  id,
+  status: z.enum([
+    'official',
+    'community',
+    'pending',
+    'unverified',
+    'needs-review',
+  ]),
+})
+
+const shortcutDetailsSchema = z.object({
+  chords: z.array(z.array(z.string().min(1)).min(1)).min(1),
 })
 
 export const interactionSchema = z
@@ -106,6 +146,8 @@ export const interactionSchema = z
     platformId: id,
     interactionModeId: id,
     kind: z.enum(['keys', 'gesture', 'command', 'voice']),
+    instructions: localizedTextSchema.optional(),
+    shortcut: shortcutDetailsSchema.optional(),
     keys: z.array(z.array(z.string().min(1)).min(1)).min(1).optional(),
     command: z.string().min(1).optional(),
     gesture: z.string().min(1).optional(),
@@ -121,10 +163,22 @@ export const interactionSchema = z
         }),
       )
       .min(1),
-    verification: verificationSchema,
+    verificationId: id.optional(),
+    verification: verificationSchema.optional(),
   })
   .superRefine((interaction, context) => {
-    if (interaction.kind === 'keys' && !interaction.keys?.length) {
+    if (!interaction.verificationId && !interaction.verification) {
+      context.addIssue({
+        code: 'custom',
+        path: ['verificationId'],
+        message: 'A interação precisa referenciar uma verificação.',
+      })
+    }
+    if (
+      interaction.kind === 'keys' &&
+      !interaction.keys?.length &&
+      !interaction.shortcut?.chords.length
+    ) {
       context.addIssue({
         code: 'custom',
         path: ['keys'],
@@ -177,6 +231,7 @@ export type AccessibilityFeature = z.infer<typeof accessibilityFeatureSchema>
 export type Source = z.infer<typeof sourceSchema>
 export type Action = z.infer<typeof actionSchema>
 export type Interaction = z.infer<typeof interactionSchema>
+export type Verification = z.infer<typeof verificationRecordSchema>
 export type LegacyShortcutActionMap = z.infer<
   typeof legacyShortcutActionMapSchema
 >
@@ -191,6 +246,7 @@ export const dataSchemas = {
   sources: sourceSchema,
   actions: actionSchema,
   interactions: interactionSchema,
+  verifications: verificationRecordSchema,
   legacyShortcutActionMap: legacyShortcutActionMapSchema,
   shortcuts: shortcutSchema,
 } as const

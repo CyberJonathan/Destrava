@@ -1,6 +1,6 @@
 <div align="center">
 
-# [Farol]
+# Farol
 
 ### Uma biblioteca universal de interação digital.
 
@@ -61,7 +61,7 @@ Atalhos, comandos, formas de navegação e recursos de acessibilidade para os ap
 
 Existem funcionalidades incríveis escondidas em softwares que usamos todos os dias. O problema não é necessariamente que elas não existam — muitas vezes, simplesmente não sabemos que existem, ou não sabemos como encontrá-las.
 
-**[NOME DO PROJETO]** é uma aplicação web para descobrir **como interagir** com tecnologia: atalhos de teclado, comandos, gestos, formas de navegação sem mouse e recursos de acessibilidade de softwares, sistemas operacionais, aplicativos e dispositivos.
+**Farol** é uma aplicação web para descobrir **como interagir** com tecnologia: atalhos de teclado, comandos, gestos, formas de navegação sem mouse e recursos de acessibilidade de softwares, sistemas operacionais, aplicativos e dispositivos.
 
 Este não é "mais um site de atalhos". A pergunta central que o projeto responde é:
 
@@ -164,7 +164,7 @@ Cada bloco é um filtro tipado. Tipos de bloco previstos:
 Comportamento esperado:
 
 - enquanto o usuário digita, a interface **sugere blocos** correspondentes (ex.: digitar "vs" sugere `[ VS Code ]`);
-- um bloco pode ser adicionado com `Enter` ou `Tab` e removido com `Backspace` (quando o campo de texto está vazio) ou pelo botão de remover do próprio bloco;
+- um bloco pode ser adicionado com `Enter` e removido com `Backspace` (quando o campo de texto está vazio) ou pelo botão de remover do próprio bloco;
 - blocos e texto livre são combinados: blocos filtram, texto livre ordena por relevância;
 - o atalho `Ctrl + K` (Windows/Linux) / `⌘ + K` (macOS) leva o foco para a busca de qualquer ponto da página.
 
@@ -208,7 +208,7 @@ Meta: conformidade com **WCAG 2.2 nível AA**. Estes requisitos são **obrigató
 - [ ] ordem de `Tab` lógica e coerente com a ordem visual;
 - [ ] link "Pular para o conteúdo" como primeiro elemento focável;
 - [ ] HTML semântico (`header`, `nav`, `main`, `section`, `footer`, listas, títulos hierárquicos);
-- [ ] componentes interativos seguindo os padrões do **WAI-ARIA Authoring Practices** (busca com sugestões no padrão *combobox*, carrossel com controles acessíveis);
+- [ ] componentes interativos seguindo os padrões do **WAI-ARIA Authoring Practices** (busca com sugestões no padrão *combobox*, catálogo de aplicativos operável e acessível);
 - [ ] resultados de busca anunciados a leitores de tela via região `aria-live` (ex.: "12 resultados encontrados");
 - [ ] contraste mínimo de 4.5:1 para texto e 3:1 para componentes de interface;
 - [ ] informação nunca transmitida **apenas** por cor ou ícone (ícones acompanhados de texto ou rótulo acessível);
@@ -677,9 +677,6 @@ Para a fase com backend: um banco relacional (ex.: PostgreSQL), uma API própria
 ├── package.json               # Workspace e scripts usados na raiz
 ├── package-lock.json
 ├── GUIA-FRONTEND.md           # Manual técnico para entender e alterar o frontend
-├── CONTRIBUTING.md
-├── CODE_OF_CONDUCT.md
-├── LICENSE
 └── README.md
 ```
 
@@ -700,8 +697,8 @@ Para a fase com backend: um banco relacional (ex.: PostgreSQL), uma API própria
 
 ```bash
 # Clonar o repositório
-git clone https://github.com/CyberJonathan/IndexSemOlho.git
-cd IndexSemOlho
+git clone https://github.com/CyberJonathan/Farol.git
+cd Farol
 
 # Instalar dependências
 npm install
@@ -744,7 +741,7 @@ Princípios para novas mudanças:
 ### Fase 0 — Fundação
 - [x] Definição de conceito, posicionamento e escopo
 - [x] README e especificação do MVP
-- [ ] Escolha do nome do projeto
+- [x] Escolha do nome do projeto
 - [x] Escolha da stack para o protótipo
 - [ ] Decisão da licença
 - [ ] `CONTRIBUTING.md` e `CODE_OF_CONDUCT.md`
@@ -839,7 +836,7 @@ O projeto **não será transformado em um site de anúncios**. Publicidade intru
 
 ## ✦ O futuro do projeto
 
-A visão de longo prazo é que **[NOME DO PROJETO]** se torne o ponto central para descobrir como interagir com tecnologia de diferentes maneiras — por teclado, toque, voz, leitor de tela ou qualquer outra forma.
+A visão de longo prazo é que **Farol** se torne o ponto central para descobrir como interagir com tecnologia de diferentes maneiras — por teclado, toque, voz, leitor de tela ou qualquer outra forma.
 
 Imagine:
 

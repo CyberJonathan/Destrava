@@ -8,6 +8,7 @@ import legacyShortcutActionMapData from '@/data/legacy-shortcut-action-map.json'
 import platformsData from '@/data/platforms.json'
 import shortcutsData from '@/data/shortcuts.json'
 import sourcesData from '@/data/sources.json'
+import verificationsData from '@/data/verifications.json'
 import { migrateLegacyShortcuts } from './migrate-legacy-shortcuts'
 import {
   actionSchema,
@@ -20,6 +21,7 @@ import {
   platformSchema,
   shortcutSchema,
   sourceSchema,
+  verificationRecordSchema,
 } from './schema'
 
 export const applications = applicationSchema.array().parse(applicationsData)
@@ -30,6 +32,9 @@ export const interactionModes =
 export const accessibilityFeatures =
   accessibilityFeatureSchema.array().parse(accessibilityFeaturesData)
 export const sources = sourceSchema.array().parse(sourcesData)
+export const verifications = verificationRecordSchema
+  .array()
+  .parse(verificationsData)
 export const actions = actionSchema.array().parse(actionsData)
 export const shortcuts = shortcutSchema.array().parse(shortcutsData)
 export const legacyShortcutActionMap = legacyShortcutActionMapSchema

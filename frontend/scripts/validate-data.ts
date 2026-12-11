@@ -20,6 +20,9 @@ const records = {
     .array()
     .parse(readData('accessibility-features')),
   sources: dataSchemas.sources.array().parse(readData('sources')),
+  verifications: dataSchemas.verifications
+    .array()
+    .parse(readData('verifications')),
   actions: dataSchemas.actions.array().parse(readData('actions')),
   shortcuts: dataSchemas.shortcuts.array().parse(readData('shortcuts')),
   legacyShortcutActionMap: dataSchemas.legacyShortcutActionMap
@@ -58,6 +61,7 @@ const accessibilityFeatures = ids(
   'accessibility-features',
 )
 const sources = ids(records.sources, 'sources')
+const verifications = ids(records.verifications, 'verifications')
 const actions = ids(records.actions, 'actions')
 const shortcuts = ids(records.shortcuts, 'shortcuts')
 const mappedShortcutIds = ids(
@@ -67,6 +71,11 @@ const mappedShortcutIds = ids(
   'legacy-shortcut-action-map',
 )
 ids(interactions, 'interactions')
+
+function sourceIsOfficial(sourceId: string): boolean {
+  const source = records.sources.find((item) => item.id === sourceId)
+  return source?.official ?? source?.type === 'official'
+}
 
 if (mappedShortcutIds.size !== shortcuts.size) {
   throw new Error(
@@ -166,8 +175,7 @@ for (const shortcut of records.shortcuts) {
   }
   if (
     shortcut.verification.status === 'official' &&
-    (!records.sources.find((source) => source.id === shortcut.sourceId)
-      ?.official ||
+    (!sourceIsOfficial(shortcut.sourceId) ||
       !shortcut.verification.lastVerified)
   ) {
     throw new Error(
@@ -210,6 +218,14 @@ for (const interaction of interactions) {
     )
   }
   if (
+    interaction.verificationId &&
+    !verifications.has(interaction.verificationId)
+  ) {
+    throw new Error(
+      `Interação ${interaction.id} referencia verificação inexistente.`,
+    )
+  }
+  if (
     interaction.accessibilityFeatureIds?.some(
       (id) => !accessibilityFeatures.has(id),
     )
@@ -218,13 +234,20 @@ for (const interaction of interactions) {
       `Interação ${interaction.id} referencia recurso de acessibilidade inexistente.`,
     )
   }
+  const verification =
+    interaction.verification ??
+    records.verifications.find((item) => item.id === interaction.verificationId)
+  if (!verification) {
+    throw new Error(
+      `Interação ${interaction.id} não tem uma verificação disponível.`,
+    )
+  }
   if (
-    interaction.verification.status === 'official' &&
+    verification.status === 'official' &&
     (!interaction.sources.some(
-      ({ sourceId }) =>
-        records.sources.find((source) => source.id === sourceId)?.official,
+      ({ sourceId }) => sourceIsOfficial(sourceId),
     ) ||
-      !interaction.verification.lastVerified)
+      !verification.lastVerified)
   ) {
     throw new Error(
       `Interação ${interaction.id} não pode ser oficial sem fonte oficial e data de verificação.`,

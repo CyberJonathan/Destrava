@@ -164,9 +164,9 @@ contagem de resultados; o estado da cópia também é anunciado.
 ## Catálogo funcional e resultados
 
 O catálogo selecionável filtra `applications.json` para mostrar aplicativos
-que tenham atalhos cadastrados. Hoje só o VS Code satisfaz esse critério; por
-isso, os controles anterior/próximo ficam desativados. Selecionar o cartão
-adiciona o bloco de aplicativo e filtra os resultados.
+que tenham atalhos cadastrados. Hoje só o VS Code satisfaz esse critério.
+Selecionar o cartão adiciona o bloco de aplicativo e filtra os resultados; a
+seção não é um carrossel e não tem controles anterior/próximo.
 
 Cada cartão de resultado associa o atalho às entidades de aplicativo,
 plataforma, interação, categoria e fonte. Ele mostra título, descrição,

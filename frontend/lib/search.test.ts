@@ -5,8 +5,13 @@ import {
   type Category,
   type Interaction,
   type Shortcut,
+  verificationRecordSchema,
 } from './schema'
 import { migrateLegacyShortcuts } from './migrate-legacy-shortcuts'
+import {
+  interactionClipboardText,
+  interactionKeyChords,
+} from './interaction-method'
 import {
   createMiniSearchIndex,
   createInteractionMiniSearchIndex,
@@ -140,5 +145,133 @@ describe('interaction search', () => {
     expect(interactions[0].keys).toBeUndefined()
     expect(interactions[0].sources).toHaveLength(2)
     expect(interactionSchema.parse(interactions[0])).toEqual(interactions[0])
+  })
+
+  it('searches localized instructions and structured shortcut chords', () => {
+    const structuredInteraction: Interaction = {
+      ...interactions[0],
+      id: 'open-settings-by-shortcut',
+      kind: 'keys',
+      command: undefined,
+      shortcut: { chords: [['Ctrl', 'F12']] },
+      instructions: {
+        'pt-BR': 'Abra as configurações avançadas do aplicativo.',
+      },
+    }
+    const serializedIndex = JSON.stringify(
+      createInteractionMiniSearchIndex(
+        [structuredInteraction],
+        actions,
+        categories,
+      ),
+    )
+    const search = createInteractionSearchFromIndex(
+      [structuredInteraction],
+      actions,
+      serializedIndex,
+    )
+
+    expect(search('avançadas')).toEqual([
+      { interaction: structuredInteraction, action: actions[0] },
+    ])
+    expect(search('F12')).toEqual([
+      { interaction: structuredInteraction, action: actions[0] },
+    ])
+  })
+
+  it('continues indexing chords from migrated legacy shortcuts', () => {
+    const migratedInteraction = migrateLegacyShortcuts([shortcuts[0]], [
+      { shortcutId: shortcuts[0].id, actionId: actions[0].id },
+    ])
+    const serializedIndex = JSON.stringify(
+      createInteractionMiniSearchIndex(
+        migratedInteraction,
+        actions,
+        categories,
+      ),
+    )
+    const search = createInteractionSearchFromIndex(
+      migratedInteraction,
+      actions,
+      serializedIndex,
+    )
+
+    expect(search('Home')).toEqual([
+      { interaction: migratedInteraction[0], action: actions[0] },
+    ])
+  })
+
+  it('uses identical structured and legacy chords once and reports conflicts', () => {
+    const matchingRepresentations: Interaction = {
+      ...interactions[0],
+      kind: 'keys',
+      command: undefined,
+      keys: [['Ctrl', 'K']],
+      shortcut: { chords: [['Ctrl', 'K']] },
+    }
+    const conflictingRepresentations: Interaction = {
+      ...matchingRepresentations,
+      keys: [['Ctrl', 'J']],
+    }
+
+    expect(interactionKeyChords(matchingRepresentations)).toEqual([
+      ['Ctrl', 'K'],
+    ])
+    expect(
+      interactionClipboardText(
+        matchingRepresentations,
+        (key) => key,
+      ),
+    ).toBe('Ctrl+K')
+    expect(() => interactionKeyChords(conflictingRepresentations)).toThrow(
+      'conflicting keys and shortcut.chords',
+    )
+  })
+
+  it('copies structured and legacy keyboard interactions with platform formatting', () => {
+    const structuredInteraction: Interaction = {
+      ...interactions[0],
+      kind: 'keys',
+      command: undefined,
+      shortcut: { chords: [['Cmd', 'K'], ['Cmd', 'S']] },
+      platformId: 'macos',
+    }
+    const legacyInteraction = migrateLegacyShortcuts([shortcuts[0]], [
+      { shortcutId: shortcuts[0].id, actionId: actions[0].id },
+    ])[0]
+    const formatKey = (key: string, platformId: string) =>
+      platformId === 'macos' && key === 'Cmd' ? '⌘' : key
+
+    expect(interactionClipboardText(structuredInteraction, formatKey)).toBe(
+      '⌘+K ⌘+S',
+    )
+    expect(interactionClipboardText(legacyInteraction, formatKey)).toBe('Home')
+  })
+
+  it('accepts localized instructions, a structured shortcut, and verification metadata', () => {
+    const newInteraction = interactionSchema.parse({
+      ...interactions[0],
+      id: 'open-settings-by-shortcut',
+      kind: 'keys',
+      keys: undefined,
+      shortcut: { chords: [['Ctrl', 'K']] },
+      instructions: { 'pt-BR': 'Abra as preferências do aplicativo.' },
+      verificationId: 'vscode-settings-check',
+      verification: undefined,
+    })
+    const verification = verificationRecordSchema.parse({
+      id: 'vscode-settings-check',
+      status: 'official',
+      lastVerified: '2026-12-01',
+      version: '1.108',
+      verifiedBy: 'editorial',
+      notes: 'Confirmado na documentação oficial.',
+    })
+
+    expect(newInteraction.keys).toBeUndefined()
+    expect(newInteraction.shortcut?.chords).toEqual([['Ctrl', 'K']])
+    expect(newInteraction.instructions?.['pt-BR']).toContain('preferências')
+    expect(newInteraction.verificationId).toBe(verification.id)
+    expect(newInteraction.verification).toBeUndefined()
   })
 })

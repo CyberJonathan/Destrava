@@ -20,13 +20,22 @@ import {
   interactionModes,
   platforms,
   sources,
+  verifications,
 } from '@/lib/catalog'
+import {
+  interactionClipboardText,
+  interactionKeyChords,
+} from '@/lib/interaction-method'
 import searchIndexData from '@/data/search-index.json'
 import {
   createInteractionSearchFromIndex,
   matchesQuery,
 } from '@/lib/search'
 import type { Action, Interaction } from '@/lib/schema'
+import {
+  InteractionInstructions,
+  InteractionPayload,
+} from './interaction-method'
 
 type BlockType =
   | 'application'
@@ -151,18 +160,7 @@ function actionText(
 }
 
 function interactionForClipboard(interaction: Interaction): string {
-  return (
-    interaction.keys
-      ?.map((chord) =>
-        chord
-          .map((key) => formatKey(key, interaction.platformId))
-          .join('+'),
-      )
-      .join(' ') ??
-    interaction.command ??
-    interaction.gesture ??
-    ''
-  )
+  return interactionClipboardText(interaction, formatKey)
 }
 
 function matchesBlock(
@@ -191,7 +189,6 @@ export default function DiscoveryApp() {
     SearchBlock | null | undefined
   >(undefined)
   const [activeSuggestion, setActiveSuggestion] = useState(0)
-  const [carouselIndex, setCarouselIndex] = useState(0)
   const [copyMessage, setCopyMessage] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
   const filterListRef = useRef<HTMLUListElement>(null)
@@ -376,7 +373,9 @@ export default function DiscoveryApp() {
         interactionForClipboard(interaction),
       )
       setCopyMessage(
-        interaction.keys?.length ? 'Atalho copiado.' : 'Interação copiada.',
+        interactionKeyChords(interaction).length
+          ? 'Atalho copiado.'
+          : 'Interação copiada.',
       )
     } catch (error) {
       console.error('Não foi possível copiar a interação.', error)
@@ -389,8 +388,6 @@ export default function DiscoveryApp() {
   const selectedPlatform = activeBlocks.find(
     (block) => block.type === 'platform',
   )?.id
-  const visibleApplications = selectableApplications
-  const currentApplication = visibleApplications[carouselIndex]
 
   return (
     <>
@@ -445,7 +442,11 @@ export default function DiscoveryApp() {
                   aria-haspopup="listbox"
                   aria-expanded={availableSuggestions.length > 0}
                   aria-describedby="search-help"
-                  aria-controls="search-suggestions"
+                  aria-controls={
+                    availableSuggestions.length > 0
+                      ? 'search-suggestions'
+                      : undefined
+                  }
                   aria-activedescendant={
                     availableSuggestions[activeSuggestion]
                       ? `suggestion-${availableSuggestions[activeSuggestion].type}-${availableSuggestions[activeSuggestion].id}`
@@ -570,60 +571,34 @@ export default function DiscoveryApp() {
               <p className="eyebrow">Comece por aqui</p>
               <h2 id="catalog-title">Explore aplicativos</h2>
             </div>
-            <div className="carousel-controls">
-              <button
-                type="button"
-                aria-label="Aplicativo anterior"
-                onClick={() =>
-                  setCarouselIndex(
-                    (carouselIndex - 1 + visibleApplications.length) %
-                      visibleApplications.length,
-                  )
-                }
-                disabled={visibleApplications.length < 2}
-              >
-                ←
-              </button>
-              <button
-                type="button"
-                aria-label="Próximo aplicativo"
-                onClick={() =>
-                  setCarouselIndex(
-                    (carouselIndex + 1) % visibleApplications.length,
-                  )
-                }
-                disabled={visibleApplications.length < 2}
-              >
-                →
-              </button>
-            </div>
           </div>
           <div
-            className="app-carousel"
+            className="application-catalog"
             role="region"
             aria-label="Catálogo selecionável de aplicativos"
           >
-            {currentApplication && (
+            {selectableApplications.map((application) => (
               <button
                 type="button"
-                className="app-card is-current"
+                className="app-card"
+                key={application.id}
                 aria-pressed={blocks.some(
                   (block) =>
                     block.type === 'application' &&
-                    block.id === currentApplication.id,
+                    block.id === application.id,
                 )}
                 onClick={() =>
                   addBlock({
                     type: 'application',
-                    id: currentApplication.id,
-                    label: currentApplication.shortName,
-                    aliases: currentApplication.aliases,
+                    id: application.id,
+                    label: application.shortName,
+                    aliases: application.aliases,
                   })
                 }
               >
                 <Image
                   className="app-card-icon"
-                  src={currentApplication.icon}
+                  src={application.icon}
                   alt=""
                   width={64}
                   height={64}
@@ -631,17 +606,17 @@ export default function DiscoveryApp() {
                 />
                 <span className="app-card-copy">
                   <span className="app-card-name">
-                    {currentApplication.shortName}
+                    {application.shortName}
                   </span>
                   <span className="app-card-description">
-                    {currentApplication.description}
+                    {application.description}
                   </span>
                 </span>
                 <span className="app-arrow" aria-hidden="true">
                   ↗
                 </span>
               </button>
-            )}
+            ))}
           </div>
           <p className="catalog-note">
             Catálogo inicial · novos aplicativos entram com dados e fontes
@@ -681,6 +656,7 @@ export default function DiscoveryApp() {
                 const shortcutCategories = categories.filter((category) =>
                   action.categoryIds.includes(category.id),
                 )
+                const keyChords = interactionKeyChords(interaction)
                 const interactionSources = interaction.sources.flatMap(
                   (reference) => {
                     const source = sources.find(
@@ -689,6 +665,11 @@ export default function DiscoveryApp() {
                     return source ? [{ reference, source }] : []
                   },
                 )
+                const verification =
+                  interaction.verification ??
+                  verifications.find(
+                    (item) => item.id === interaction.verificationId,
+                  )
 
                 return (
                   <li key={interaction.id}>
@@ -706,37 +687,15 @@ export default function DiscoveryApp() {
                           <p className="result-description">
                             {actionText(action, 'descriptions')}
                           </p>
+                          <InteractionInstructions interaction={interaction} />
                           {interaction.notes && (
                             <p className="result-note">{interaction.notes}</p>
                           )}
                         </div>
-                        {(interaction.keys?.length ||
-                          interaction.command ||
-                          interaction.gesture) && (
-                          <div className="key-sequence" aria-label="Interação">
-                            {interaction.keys?.map((chord, chordIndex) => (
-                              <span
-                                className="key-chord"
-                                key={`${interaction.id}-chord-${chordIndex}`}
-                              >
-                                {chord.map((key) => (
-                                  <kbd key={`${interaction.id}-${chordIndex}-${key}`}>{formatKey(key, interaction.platformId)}</kbd>
-                                ))}
-                                {chordIndex < (interaction.keys?.length ?? 0) - 1 && (
-                                  <span className="chord-separator">
-                                    <span aria-hidden="true">→</span>
-                                    <span className="sr-only">depois</span>
-                                  </span>
-                                )}
-                              </span>
-                            ))}
-                            {!interaction.keys?.length && (
-                              <span className="key-chord">
-                                {interaction.command ?? interaction.gesture}
-                              </span>
-                            )}
-                          </div>
-                        )}
+                        <InteractionPayload
+                          interaction={interaction}
+                          formatKey={formatKey}
+                        />
                       </div>
                       <div className="result-meta">
                         <div className="result-tags">
@@ -761,9 +720,9 @@ export default function DiscoveryApp() {
                               rel="noreferrer"
                             >
                               <span className="status-binoculos" aria-hidden="true" />
-                              {interaction.verification.status === 'official'
+                              {verification?.status === 'official'
                                 ? 'Fonte oficial'
-                                : interaction.verification.status === 'community'
+                                : verification?.status === 'community'
                                   ? 'Verificado pela comunidade'
                                   : 'Contribuição pendente'}
                               <span className="sr-only">
@@ -772,7 +731,7 @@ export default function DiscoveryApp() {
                               </span>
                             </a>
                           ))}
-                          {(interaction.keys?.length ||
+                          {(keyChords.length ||
                             interaction.command ||
                             interaction.gesture) && (
                             <button
@@ -780,7 +739,7 @@ export default function DiscoveryApp() {
                               className="copy-button"
                               onClick={() => void copyInteraction(interaction)}
                             >
-                              {interaction.keys?.length
+                              {keyChords.length
                                 ? 'Copiar atalho'
                                 : 'Copiar interação'}
                             </button>
@@ -838,11 +797,11 @@ export default function DiscoveryApp() {
           <span className="wordmark-icon" aria-hidden="true">
             ↗
           </span>
-          <span>interação digital</span>
+          <span>Farol</span>
         </a>
         <p>Feito para tornar o conhecimento sobre interação mais acessível.</p>
         <a
-          href="https://github.com/CyberJonathan/IndexSemOlho"
+          href="https://github.com/CyberJonathan/Farol"
           target="_blank"
           rel="noreferrer"
         >

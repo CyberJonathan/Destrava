@@ -5,6 +5,7 @@ import type {
   Interaction,
   Shortcut,
 } from './schema'
+import { interactionKeyChords } from './interaction-method'
 
 export type SearchableShortcut = Shortcut & {
   searchableText: string
@@ -94,22 +95,29 @@ function searchableInteractions(
       )
     }
 
+    const instructions = interaction.instructions
+      ? localizedValue(interaction.instructions, locale)
+      : ''
+    const shortcutText = interactionKeyChords(interaction)
+      .map((chord) => chord.join(' '))
+      .join(' ')
+    const searchableValues = [
+      ...(action.aliases[locale] ??
+        action.aliases[Object.keys(action.aliases)[0]] ??
+        []),
+      instructions,
+      shortcutText,
+      interaction.command,
+      interaction.gesture,
+      interaction.notes,
+      ...action.categoryIds.map((id) => categoryNames.get(id)),
+    ].filter((value): value is string => Boolean(value))
+
     return {
       id: interaction.id,
       title: localizedValue(action.titles, locale),
       description: localizedValue(action.descriptions, locale),
-      searchableText: [
-        ...(action.aliases[locale] ??
-          action.aliases[Object.keys(action.aliases)[0]] ??
-          []),
-        interaction.keys?.flat().join(' '),
-        interaction.command,
-        interaction.gesture,
-        interaction.notes,
-        ...action.categoryIds.map((id) => categoryNames.get(id)),
-      ]
-        .filter(Boolean)
-        .join(' '),
+      searchableText: [...new Set(searchableValues)].join(' '),
     }
   })
 }

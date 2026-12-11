@@ -3,6 +3,7 @@
     "id": "vscode-default-keybindings",
     "name": "Referência oficial de atalhos padrão do VS Code",
     "url": "https://code.visualstudio.com/docs/reference/default-keybindings",
+    "type": "official",
     "official": true
   }
 ]
