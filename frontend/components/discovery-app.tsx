@@ -197,6 +197,7 @@ export default function DiscoveryApp() {
   const [suggestionsAbove, setSuggestionsAbove] = useState(false)
   const [suggestionsMaxHeight, setSuggestionsMaxHeight] = useState<number>()
   const filterListRef = useRef<HTMLUListElement>(null)
+  const resultsHeadingRef = useRef<HTMLHeadingElement>(null)
   const focusAfterFilterChangeRef = useRef<string | null>(null)
   const detectedPlatformId = useSyncExternalStore(
     subscribeToPlatformChanges,
@@ -437,6 +438,19 @@ export default function DiscoveryApp() {
     ) {
       event.preventDefault()
       addBlock(availableSuggestions[activeSuggestion])
+    } else if (
+      event.key === 'Enter' &&
+      !event.repeat &&
+      query.trim().length > 0 &&
+      results.length > 0
+    ) {
+      event.preventDefault()
+      resultsHeadingRef.current?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'instant'
+          : 'smooth',
+        block: 'start',
+      })
     } else if (event.key === 'Escape') {
       setQuery('')
       setActiveSuggestion(0)
@@ -648,65 +662,6 @@ export default function DiscoveryApp() {
           </div>
         </section>
 
-        <section className="catalog-section" aria-labelledby="catalog-title">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">Comece por aqui</p>
-              <h2 id="catalog-title">Explore aplicativos</h2>
-            </div>
-          </div>
-          <div
-            className="application-catalog"
-            role="region"
-            aria-label="Catálogo selecionável de aplicativos"
-          >
-            {selectableApplications.map((application) => (
-              <button
-                type="button"
-                className="app-card"
-                key={application.id}
-                aria-pressed={blocks.some(
-                  (block) =>
-                    block.type === 'application' &&
-                    block.id === application.id,
-                )}
-                onClick={() =>
-                  addBlock({
-                    type: 'application',
-                    id: application.id,
-                    label: application.shortName,
-                    aliases: application.aliases,
-                  })
-                }
-              >
-                <Image
-                  className="app-card-icon"
-                  src={application.icon}
-                  alt=""
-                  width={64}
-                  height={64}
-                  unoptimized
-                />
-                <span className="app-card-copy">
-                  <span className="app-card-name">
-                    {application.shortName}
-                  </span>
-                  <span className="app-card-description">
-                    {application.description}
-                  </span>
-                </span>
-                <span className="app-arrow" aria-hidden="true">
-                  ↗
-                </span>
-              </button>
-            ))}
-          </div>
-          <p className="catalog-note">
-            Catálogo inicial · novos aplicativos entram com dados e fontes
-            revisados.
-          </p>
-        </section>
-
         <section className="results-section" aria-labelledby="results-title">
           <div className="section-heading results-heading">
             <div>
@@ -715,7 +670,9 @@ export default function DiscoveryApp() {
                   ? `Atalhos para ${platforms.find((platform) => platform.id === selectedPlatform)?.name}`
                   : 'Informação contextualizada'}
               </p>
-              <h2 id="results-title">Encontre como fazer</h2>
+              <h2 id="results-title" ref={resultsHeadingRef}>
+                Encontre como fazer
+              </h2>
             </div>
             <span className="result-count">
               {results.length} {results.length === 1 ? 'resultado' : 'resultados'}
@@ -858,6 +815,65 @@ export default function DiscoveryApp() {
           )}
           <p className="copy-status" aria-live="polite" aria-atomic="true">
             {copyMessage}
+          </p>
+        </section>
+
+        <section className="catalog-section" aria-labelledby="catalog-title">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">Comece por aqui</p>
+              <h2 id="catalog-title">Explore aplicativos</h2>
+            </div>
+          </div>
+          <div
+            className="application-catalog"
+            role="region"
+            aria-label="Catálogo selecionável de aplicativos"
+          >
+            {selectableApplications.map((application) => (
+              <button
+                type="button"
+                className="app-card"
+                key={application.id}
+                aria-pressed={blocks.some(
+                  (block) =>
+                    block.type === 'application' &&
+                    block.id === application.id,
+                )}
+                onClick={() =>
+                  addBlock({
+                    type: 'application',
+                    id: application.id,
+                    label: application.shortName,
+                    aliases: application.aliases,
+                  })
+                }
+              >
+                <Image
+                  className="app-card-icon"
+                  src={application.icon}
+                  alt=""
+                  width={64}
+                  height={64}
+                  unoptimized
+                />
+                <span className="app-card-copy">
+                  <span className="app-card-name">
+                    {application.shortName}
+                  </span>
+                  <span className="app-card-description">
+                    {application.description}
+                  </span>
+                </span>
+                <span className="app-arrow" aria-hidden="true">
+                  ↗
+                </span>
+              </button>
+            ))}
+          </div>
+          <p className="catalog-note">
+            Catálogo inicial · novos aplicativos entram com dados e fontes
+            revisados.
           </p>
         </section>
 
